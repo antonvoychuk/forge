@@ -17,3 +17,6 @@ Thumbs.db
 # Rust
 /target/
 rustc-ice-*.txt
+
+# Local agent settings (Claude Code saves approvals here)
+.claude/settings.local.json
