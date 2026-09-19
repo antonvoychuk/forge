@@ -2,9 +2,12 @@
 name = "forge"
 version = "0.0.0"
 edition = "2024"
+description = "Forge a working repository in one command: base files, a language scaffold and agent instructions"
 license = "MIT"
+repository = "https://github.com/antonvoychuk/forge"
 
 [dependencies]
+clap = { version = "4.6.7", default-features = false, features = ["std", "color", "help", "usage", "error-context", "suggestions", "derive", "wrap_help"] }
 
 [lints.rust]
 unsafe_code = "forbid"
