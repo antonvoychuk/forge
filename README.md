@@ -10,6 +10,16 @@ Needs [Rust](https://rustup.rs/).
 cargo install --git https://github.com/antonvoychuk/forge --locked
 ```
 
+## Usage
+
+```sh
+forge new my-project
+forge new my-project --dir ../elsewhere
+```
+
+It creates the directory `./my-project`, or the one `--dir` names, and refuses
+one that already exists.
+
 ## Building
 
 ```sh

@@ -1,0 +1,67 @@
+//! The errors forge reports, each naming what it is about.
+
+use std::fmt;
+use std::io;
+use std::path::PathBuf;
+
+/// What went wrong while building a project. Every variant names its subject.
+#[derive(Debug)]
+pub enum Error {
+    InvalidProjectName {
+        name: String,
+        reason: &'static str,
+    },
+    AlreadyExists(PathBuf),
+    Io {
+        path: PathBuf,
+        action: &'static str,
+        cause: io::Error,
+    },
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Error::InvalidProjectName { name, reason } => {
+                write!(f, "invalid project name {name:?}: {reason}")
+            }
+            Error::AlreadyExists(path) => {
+                write!(
+                    f,
+                    "{}: already exists, refusing to overwrite",
+                    path.display()
+                )
+            }
+            Error::Io {
+                path,
+                action,
+                cause,
+            } => write!(f, "{}: {action} ({})", path.display(), plain(cause)),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// An I/O error's message without the operating system's `(os error N)` code.
+pub fn plain(error: &io::Error) -> String {
+    let text = error.to_string();
+    match text.rsplit_once(" (os error ") {
+        Some((message, _)) => message.to_string(),
+        None => text,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_os_error_code_is_left_out_of_a_message() {
+        let denied = io::Error::from_raw_os_error(13);
+        let custom = io::Error::other("something went wrong");
+
+        assert_eq!(plain(&denied), "Permission denied");
+        assert_eq!(plain(&custom), "something went wrong");
+    }
+}

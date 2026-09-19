@@ -1,0 +1,48 @@
+//! End-to-end tests. Each one runs the compiled `forge` in a fresh temporary
+//! directory and checks what it created, printed and returned.
+
+use std::fs;
+use std::path::Path;
+use std::process::{Command, Output};
+
+mod refusals;
+
+/// A `forge new` command that runs in `dir`.
+fn command(dir: &Path, args: &[&str]) -> Command {
+    let mut process = Command::new(env!("CARGO_BIN_EXE_forge"));
+    process.arg("new").args(args).current_dir(dir);
+    process
+}
+
+fn finish(process: &mut Command) -> Output {
+    process
+        .output()
+        .unwrap_or_else(|e| panic!("failed to run forge: {e}"))
+}
+
+fn run(dir: &Path, args: &[&str]) -> Output {
+    finish(&mut command(dir, args))
+}
+
+fn stderr(out: &Output) -> String {
+    String::from_utf8_lossy(&out.stderr).into_owned()
+}
+
+/// forge failed with its usual exit status and said `message`.
+fn assert_fails(out: &Output, message: &str) {
+    let said = stderr(out);
+    assert_eq!(out.status.code(), Some(1), "{said}");
+    assert!(said.contains(message), "expected {message:?} in: {said}");
+}
+
+fn files_in(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir)
+        .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
+        .map(|entry| {
+            let entry = entry.unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
+            entry.file_name().to_string_lossy().into_owned()
+        })
+        .collect();
+    names.sort();
+    names
+}
