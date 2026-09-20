@@ -1,8 +1,11 @@
 //! The forge binary.
 
+mod base;
 mod cli;
 mod error;
+mod files;
 mod generate;
+mod render;
 mod target;
 
 use std::process::ExitCode;

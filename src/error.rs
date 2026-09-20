@@ -12,10 +12,21 @@ pub enum Error {
         reason: &'static str,
     },
     AlreadyExists(PathBuf),
+    /// A template uses a variable nothing sets.
+    UnsetVariable {
+        path: PathBuf,
+        name: String,
+    },
     Io {
         path: PathBuf,
         action: &'static str,
         cause: io::Error,
+    },
+    /// Generation failed after the target directory was created; the directory
+    /// is left as it was.
+    Incomplete {
+        path: PathBuf,
+        cause: Box<Error>,
     },
 }
 
@@ -32,11 +43,21 @@ impl fmt::Display for Error {
                     path.display()
                 )
             }
+            Error::UnsetVariable { path, name } => write!(
+                f,
+                "{}: the template uses {{{{{name}}}}}, which nothing sets",
+                path.display()
+            ),
             Error::Io {
                 path,
                 action,
                 cause,
             } => write!(f, "{}: {action} ({})", path.display(), plain(cause)),
+            Error::Incomplete { path, cause } => write!(
+                f,
+                "{cause}; the incomplete project was left at {}",
+                path.display()
+            ),
         }
     }
 }

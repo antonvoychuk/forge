@@ -14,11 +14,15 @@ cargo install --git https://github.com/antonvoychuk/forge --locked
 
 ```sh
 forge new my-project
-forge new my-project --dir ../elsewhere
+forge new my-project --dir ../elsewhere --no-changelog
 ```
 
-It creates the directory `./my-project`, or the one `--dir` names, and refuses
-one that already exists.
+It creates a `README.md`, a `CHANGELOG.md` and a `.gitignore` in a target that
+must not already exist.
+
+`--dir` chooses the directory to create instead of `./NAME`, `--description`
+adds a line about the project to the README, and `--no-readme`, `--no-changelog`
+and `--no-gitignore` leave a file out.
 
 ## Building
 

@@ -9,5 +9,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - `--help` and `--version`.
-- `forge new NAME` creates the project directory `./NAME`, or the one `--dir`
-  names, and refuses one that already exists.
+- `forge new NAME` creates a project directory with a `README.md`, a
+  `CHANGELOG.md` and a `.gitignore`, refusing one that already exists.
+- `--dir` chooses the directory, `--description` adds a line about the project
+  to the README, and `--no-readme`, `--no-changelog` and `--no-gitignore` leave
+  a file out.

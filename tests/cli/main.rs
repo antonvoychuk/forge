@@ -5,6 +5,7 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
 
+mod base_files;
 mod refusals;
 
 /// A `forge new` command that runs in `dir`.
@@ -28,6 +29,10 @@ fn stderr(out: &Output) -> String {
     String::from_utf8_lossy(&out.stderr).into_owned()
 }
 
+fn assert_ok(out: &Output) {
+    assert!(out.status.success(), "{}", stderr(out));
+}
+
 /// forge failed with its usual exit status and said `message`.
 fn assert_fails(out: &Output, message: &str) {
     let said = stderr(out);
@@ -45,4 +50,9 @@ fn files_in(dir: &Path) -> Vec<String> {
         .collect();
     names.sort();
     names
+}
+
+fn read(dir: &Path, file: impl AsRef<Path>) -> String {
+    let file = file.as_ref();
+    fs::read_to_string(dir.join(file)).unwrap_or_else(|e| panic!("{}: {e}", file.display()))
 }
