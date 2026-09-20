@@ -10,7 +10,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `--help` and `--version`.
 - `forge new NAME` creates a project directory with a `README.md`, a
-  `CHANGELOG.md` and a `.gitignore`, refusing one that already exists.
+  `LICENSE`, a `CHANGELOG.md` and a `.gitignore`, refusing one that already
+  exists. Without a LICENSE, the README has no License section.
 - `--dir` chooses the directory, `--description` adds a line about the project
-  to the README, and `--no-readme`, `--no-changelog` and `--no-gitignore` leave
-  a file out.
+  to the README and `--license` the license; `--holder` names the LICENSE
+  holder, or else git's `user.name` when git has one. `--no-readme`,
+  `--no-license`, `--no-changelog` and `--no-gitignore` leave a file out.

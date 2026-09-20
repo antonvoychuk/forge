@@ -7,11 +7,21 @@ use std::process::{Command, Output};
 
 mod base_files;
 mod refusals;
+mod requirements;
 
-/// A `forge new` command that runs in `dir`.
+/// A `forge` command that runs in `dir`. Git ignores the machine's own
+/// configuration and reports `user.name` as "Test Holder".
 fn command(dir: &Path, args: &[&str]) -> Command {
     let mut process = Command::new(env!("CARGO_BIN_EXE_forge"));
-    process.arg("new").args(args).current_dir(dir);
+    process
+        .arg("new")
+        .args(args)
+        .current_dir(dir)
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_COUNT", "1")
+        .env("GIT_CONFIG_KEY_0", "user.name")
+        .env("GIT_CONFIG_VALUE_0", "Test Holder");
     process
 }
 

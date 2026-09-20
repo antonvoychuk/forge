@@ -1,6 +1,7 @@
-//! Writing files, with the path named in every error.
+//! Reading and writing files, with the path named in every error.
 
 use std::fs;
+use std::io::ErrorKind;
 use std::path::Path;
 
 use crate::error::Error;
@@ -31,4 +32,17 @@ pub fn write_in(dir: &Path, relative: &Path, text: &str) -> Result<(), Error> {
         create_dir(parent)?;
     }
     write(&path, text)
+}
+
+/// The text of the file at `path`, or `None` if there is none.
+pub fn read_if_exists(path: &Path) -> Result<Option<String>, Error> {
+    match fs::read_to_string(path) {
+        Ok(text) => Ok(Some(text)),
+        Err(cause) if cause.kind() == ErrorKind::NotFound => Ok(None),
+        Err(cause) => Err(Error::Io {
+            path: path.to_path_buf(),
+            action: "failed to read",
+            cause,
+        }),
+    }
 }

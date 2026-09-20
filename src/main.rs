@@ -6,6 +6,7 @@ mod error;
 mod files;
 mod generate;
 mod render;
+mod system;
 mod target;
 
 use std::process::ExitCode;

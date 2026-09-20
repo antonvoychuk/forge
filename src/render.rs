@@ -70,9 +70,25 @@ pub fn write(dir: &Path, path: &Path, text: &str) -> Result<(), Error> {
     files::write_in(dir, path, text)
 }
 
+/// Adds `text` to the end of the file at `path` inside `dir`, after a blank line,
+/// and creates the file if it is missing.
+pub fn append(dir: &Path, path: &Path, text: &str) -> Result<(), Error> {
+    let existing = files::read_if_exists(&dir.join(path))?.unwrap_or_default();
+    let joined = match existing.trim_end_matches('\n') {
+        "" => text.to_string(),
+        kept => format!("{kept}\n\n{text}"),
+    };
+    files::write_in(dir, path, &joined)
+}
+
 /// [`substitute`] and then [`write`].
 pub fn write_template(dir: &Path, path: &Path, template: &str, vars: &Vars) -> Result<(), Error> {
     write(dir, path, &substitute(path, template, vars)?)
+}
+
+/// [`substitute`] and then [`append`].
+pub fn append_template(dir: &Path, path: &Path, template: &str, vars: &Vars) -> Result<(), Error> {
+    append(dir, path, &substitute(path, template, vars)?)
 }
 
 #[cfg(test)]
@@ -111,14 +127,20 @@ mod tests {
     }
 
     #[test]
-    fn a_file_is_written_with_its_directories_and_replaces_the_one_there() {
+    fn a_file_replaces_the_one_there_and_an_append_adds_to_it() {
         let dir = tempfile::tempdir().unwrap();
         write(dir.path(), Path::new("a/b.txt"), "one\n").unwrap();
         write(dir.path(), Path::new("a/b.txt"), "two\n").unwrap();
+        append(dir.path(), Path::new("a/b.txt"), "three\n").unwrap();
+        append(dir.path(), Path::new("c.txt"), "new\n").unwrap();
 
         assert_eq!(
             fs::read_to_string(dir.path().join("a/b.txt")).unwrap(),
-            "two\n"
+            "two\n\nthree\n"
+        );
+        assert_eq!(
+            fs::read_to_string(dir.path().join("c.txt")).unwrap(),
+            "new\n"
         );
     }
 }

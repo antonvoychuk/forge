@@ -3,6 +3,7 @@
 use std::fmt;
 use std::io;
 use std::path::PathBuf;
+use std::process::ExitStatus;
 
 /// What went wrong while building a project. Every variant names its subject.
 #[derive(Debug)]
@@ -28,6 +29,15 @@ pub enum Error {
         path: PathBuf,
         cause: Box<Error>,
     },
+}
+
+/// How an external command failed.
+#[derive(Debug)]
+pub enum Failure {
+    /// The program could not be started.
+    NotStarted(io::Error),
+    /// It ran and failed; `said` is what it wrote to stderr.
+    Exited { status: ExitStatus, said: String },
 }
 
 impl fmt::Display for Error {
@@ -58,6 +68,18 @@ impl fmt::Display for Error {
                 "{cause}; the incomplete project was left at {}",
                 path.display()
             ),
+        }
+    }
+}
+
+impl fmt::Display for Failure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Failure::NotStarted(cause) => {
+                write!(f, "failed to start ({}); is it installed?", plain(cause))
+            }
+            Failure::Exited { status, said } if said.is_empty() => write!(f, "failed ({status})"),
+            Failure::Exited { status, said } => write!(f, "failed ({status}): {said}"),
         }
     }
 }
