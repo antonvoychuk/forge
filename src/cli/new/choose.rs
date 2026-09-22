@@ -2,29 +2,54 @@
 
 use super::NewArgs;
 use crate::base::{self, Piece};
-use crate::system;
+use crate::cli::Stop;
+use crate::{interactive, system};
 
-/// The LICENSE holder: `--holder`, or else git's `user.name`.
-pub(super) fn choose_holder(args: &NewArgs) -> Result<String, Box<dyn std::error::Error>> {
-    if let Some(holder) = &args.holder {
-        let holder = holder.trim();
-        base::check_holder(holder).map_err(|e| format!("--holder: {e}"))?;
-        return Ok(holder.to_string());
+/// A flag settles the description; `-y` alone leaves it out. It has to be
+/// written somewhere, so the question is asked only when the README exists.
+pub(super) fn choose_description(args: &NewArgs, pieces: &[Piece]) -> Result<Option<String>, Stop> {
+    match &args.description {
+        Some(text) => {
+            base::clean_description(text).map_err(|e| Stop::Failed(format!("--description: {e}")))
+        }
+        None if args.yes || !pieces.contains(&Piece::Readme) => Ok(None),
+        None => Ok(interactive::description()?),
     }
-    let holder = system::git_user_name()?.ok_or(
-        "no name configured in git: set one with `git config user.name`, or pass --holder",
-    )?;
-    Ok(holder)
 }
 
-pub(super) fn choose_pieces(args: &NewArgs) -> Vec<Piece> {
-    Piece::ALL
+/// Any `--no-*` flag settles which pieces are written; a flag can only turn one off.
+pub(super) fn choose_pieces(args: &NewArgs) -> Result<Vec<Piece>, Stop> {
+    let left_out = |piece| match piece {
+        Piece::Readme => args.no_readme,
+        Piece::License => args.no_license,
+        Piece::Changelog => args.no_changelog,
+        Piece::Gitignore => args.no_gitignore,
+    };
+    if !args.yes && !Piece::ALL.into_iter().any(left_out) {
+        return interactive::pieces()?.ok_or(Stop::Cancelled);
+    }
+    Ok(Piece::ALL
         .into_iter()
-        .filter(|piece| !match piece {
-            Piece::Readme => args.no_readme,
-            Piece::License => args.no_license,
-            Piece::Changelog => args.no_changelog,
-            Piece::Gitignore => args.no_gitignore,
-        })
-        .collect()
+        .filter(|piece| !left_out(*piece))
+        .collect())
+}
+
+/// The LICENSE holder: `--holder`, or else git's `user.name`, edited by the
+/// user unless `--yes`.
+pub(super) fn choose_holder(args: &NewArgs) -> Result<String, Stop> {
+    if let Some(holder) = &args.holder {
+        let holder = holder.trim();
+        base::check_holder(holder).map_err(|e| Stop::Failed(format!("--holder: {e}")))?;
+        return Ok(holder.to_string());
+    }
+    let configured = system::git_user_name()?;
+    match (configured, args.yes) {
+        (Some(name), true) => Ok(name),
+        (None, true) => Err(Stop::Failed(
+            "no name configured in git (git config user.name), and --yes can't prompt: \
+             set user.name, pass --holder or run without --yes"
+                .to_string(),
+        )),
+        (suggestion, false) => interactive::holder(suggestion.as_deref())?.ok_or(Stop::Cancelled),
+    }
 }

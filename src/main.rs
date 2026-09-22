@@ -5,17 +5,24 @@ mod cli;
 mod error;
 mod files;
 mod generate;
+mod interactive;
 mod render;
 mod system;
 mod target;
 
 use std::process::ExitCode;
 
+use cli::Stop;
+
 fn main() -> ExitCode {
     match cli::run() {
         Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            eprintln!("forge: {error}");
+        Err(Stop::Cancelled) => {
+            eprintln!("Cancelled.");
+            ExitCode::from(130)
+        }
+        Err(Stop::Failed(message)) => {
+            eprintln!("forge: {message}");
             ExitCode::FAILURE
         }
     }

@@ -6,12 +6,21 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 mod base_files;
+mod interactive;
 mod refusals;
 mod requirements;
 
-/// A `forge` command that runs in `dir`. Git ignores the machine's own
-/// configuration and reports `user.name` as "Test Holder".
+/// A `forge` command that runs in `dir` and never prompts (`-y`). Git
+/// ignores the machine's own configuration and reports `user.name` as
+/// "Test Holder".
 fn command(dir: &Path, args: &[&str]) -> Command {
+    let mut process = interactive(dir, args);
+    process.arg("-y");
+    process
+}
+
+/// Like `command`, but with exactly `args`, so forge may prompt.
+fn interactive(dir: &Path, args: &[&str]) -> Command {
     let mut process = Command::new(env!("CARGO_BIN_EXE_forge"));
     process
         .arg("new")

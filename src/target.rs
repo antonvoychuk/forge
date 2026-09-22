@@ -82,6 +82,15 @@ pub fn resolve_dir(dir: &Path) -> Result<PathBuf, Error> {
     Ok(resolved)
 }
 
+/// Refuses a target that exists, a dangling symlink included.
+pub fn ensure_target_free(dir: &Path) -> Result<(), Error> {
+    let target_dir = resolve_dir(dir)?;
+    if present(&target_dir)? {
+        return Err(Error::AlreadyExists(target_dir));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

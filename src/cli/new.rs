@@ -1,21 +1,25 @@
 //! `forge new`: creating a project from the arguments and the user's answers.
 
 mod choose;
+mod summary;
 
 use std::path::{Path, PathBuf};
 
 use clap::Args;
 use clap::builder::PossibleValuesParser;
 
+use super::Stop;
 use crate::base::{self, Base, Piece, Values};
-use crate::{generate, system, target};
-use choose::{choose_holder, choose_pieces};
+use crate::error::Error;
+use crate::{generate, interactive, system, target};
+use choose::{choose_description, choose_holder, choose_pieces};
+use summary::summary;
 
 #[derive(Args)]
 pub(super) struct NewArgs {
     /// Project name: the README title and, unless --dir is given, the
     /// directory to create.
-    name: String,
+    name: Option<String>,
     /// Directory to create instead of ./NAME; it must not exist.
     #[arg(long)]
     dir: Option<PathBuf>,
@@ -45,16 +49,34 @@ pub(super) struct NewArgs {
     /// Skip the .gitignore.
     #[arg(long)]
     no_gitignore: bool,
+    /// Accept every default without prompting.
+    #[arg(long, short)]
+    yes: bool,
 }
 
 /// Creates a project from the arguments of `forge new`.
-pub(super) fn run(args: NewArgs) -> Result<(), Box<dyn std::error::Error>> {
-    target::validate_project_name(&args.name)?;
-    let target_dir = target::resolve_dir(args.dir.as_deref().unwrap_or(Path::new(&args.name)))?;
+pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
+    let dir = args.dir.as_deref();
+    // An existing --dir is refused before any prompt.
+    if let Some(dir) = dir {
+        target::ensure_target_free(dir)?;
+    }
+    let name = match &args.name {
+        Some(name) => {
+            target::validate_project_name(name)?;
+            name.clone()
+        }
+        None => interactive::name(|name| {
+            target::validate_project_name(name).map_err(|e| e.to_string())
+        })?
+        .ok_or(Stop::Cancelled)?,
+    };
+    let target_dir = choose_dir(&args, &name)?;
 
-    let pieces = choose_pieces(&args);
+    let pieces = choose_pieces(&args)?;
     let (holder, year) = if pieces.contains(&Piece::License) {
-        (choose_holder(&args)?, system::current_year()?)
+        let year = system::current_year()?;
+        (choose_holder(&args)?, year)
     } else {
         (String::new(), String::new())
     };
@@ -62,12 +84,13 @@ pub(super) fn run(args: NewArgs) -> Result<(), Box<dyn std::error::Error>> {
         Some(id) => base::find_license(id).ok_or_else(|| format!("unknown license {id:?}"))?,
         None => &base::MIT,
     };
-    let description = match &args.description {
-        Some(text) => base::clean_description(text).map_err(|e| format!("--description: {e}"))?,
-        None => None,
-    };
+    let description = choose_description(&args, &pieces)?;
+
+    if !args.yes && !interactive::confirm(&summary(&target_dir, &pieces, &holder))? {
+        return Err(Stop::Cancelled);
+    }
     let values = Values {
-        name: args.name.clone(),
+        name: name.clone(),
         holder,
         year,
         license,
@@ -78,6 +101,27 @@ pub(super) fn run(args: NewArgs) -> Result<(), Box<dyn std::error::Error>> {
         values: &values,
     };
     generate::new_project(&target_dir, &[&base])?;
-    println!("Generated {} at {}", args.name, target_dir.display());
+    println!("Generated {name} at {}", target_dir.display());
     Ok(())
+}
+
+/// The directory to create: `--dir`, or else the one the user picks, starting
+/// from `./NAME`, which `-y` takes as it is. It must not exist.
+fn choose_dir(args: &NewArgs, name: &str) -> Result<PathBuf, Stop> {
+    let dir = match (&args.dir, args.yes) {
+        (Some(dir), _) => dir.clone(),
+        (None, true) => PathBuf::from(name),
+        (None, false) => {
+            let check = |text: &str| check_dir(Path::new(text)).map_err(|e| e.to_string());
+            let picked = interactive::directory(&format!("./{name}"), check)?;
+            PathBuf::from(picked.ok_or(Stop::Cancelled)?)
+        }
+    };
+    check_dir(&dir)?;
+    Ok(target::resolve_dir(&dir)?)
+}
+
+/// Checks that `dir` names a directory that can be created.
+fn check_dir(dir: &Path) -> Result<(), Error> {
+    target::ensure_target_free(&target::resolve_dir(dir)?)
 }

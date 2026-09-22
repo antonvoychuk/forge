@@ -13,9 +13,15 @@ cargo install --git https://github.com/antonvoychuk/forge --locked
 ## Usage
 
 ```sh
-forge new my-project
+forge new                            # prompts for everything
+forge new my-project                 # prompts for the rest
+forge new my-project -y              # no prompts, every default
 forge new my-project --dir ../elsewhere --no-changelog
 ```
+
+Without a name or a flag that settles a choice, forge prompts for it and shows a
+summary to confirm. For the directory, it starts from `./NAME` and can be
+edited. `-y` accepts every default and never prompts.
 
 It creates a `README.md`, a `LICENSE`, a `CHANGELOG.md` and a `.gitignore` in a
 target that must not already exist.

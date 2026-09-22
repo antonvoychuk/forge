@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Interactive mode: `forge new` prompts for whatever the arguments leave open,
+  then shows a summary to confirm; the directory question starts from `./NAME`
+  and can be edited. `-y` accepts every default and never prompts. Ctrl+C
+  during a prompt leaves the terminal cursor visible and exits with status 130.
+
 ## [0.0.1] - 2026-09-20
 
 ### Added

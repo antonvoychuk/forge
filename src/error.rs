@@ -84,8 +84,6 @@ impl fmt::Display for Failure {
     }
 }
 
-impl std::error::Error for Error {}
-
 /// An I/O error's message without the operating system's `(os error N)` code.
 pub fn plain(error: &io::Error) -> String {
     let text = error.to_string();
