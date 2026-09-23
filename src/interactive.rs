@@ -11,6 +11,7 @@ use signal_hook::iterator::Signals;
 
 use crate::base::{self, Piece};
 use crate::error::plain;
+use crate::git::Setup;
 
 /// A prompt reads raw bytes, so the terminal's own Ctrl+C handling is off; it
 /// notices Ctrl+C itself and raises SIGINT again, which would otherwise kill
@@ -171,6 +172,19 @@ pub fn holder(suggestion: Option<&str>) -> Result<Option<String>, String> {
         Ok(holder) => Ok(Some(holder.trim().to_string())),
         Err(e) => Err(failed(label, e)),
     }
+}
+
+/// Whether to start a repository.
+pub fn git() -> Result<Option<Setup>, String> {
+    require_terminal("pass -y to start a repository, or --no-git to skip it")?;
+    let started = yes_or_no("Start a git repository?")?;
+    Ok(started.map(|started| {
+        if started {
+            Setup::Repository
+        } else {
+            Setup::Nothing
+        }
+    }))
 }
 
 /// Shows the summary and prompts to confirm; `false` if declined or backed out.

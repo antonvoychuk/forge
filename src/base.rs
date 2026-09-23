@@ -148,6 +148,7 @@ mod tests {
 
     use super::*;
     use crate::generate::new_project;
+    use crate::git::Setup;
 
     #[test]
     fn a_description_is_trimmed_a_blank_one_is_none_and_two_lines_are_refused() {
@@ -186,7 +187,7 @@ mod tests {
             values: &values,
         };
 
-        new_project(&dir, &[&base]).unwrap();
+        new_project(&dir, &[&base], Setup::Nothing).unwrap();
 
         assert!(
             fs::read_to_string(dir.join("README.md"))

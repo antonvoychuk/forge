@@ -3,8 +3,9 @@
 use std::path::Path;
 
 use crate::base::Piece;
+use crate::git::Setup;
 
-pub(super) fn summary(target_dir: &Path, pieces: &[Piece], holder: &str) -> String {
+pub(super) fn summary(target_dir: &Path, pieces: &[Piece], holder: &str, setup: Setup) -> String {
     let files: Vec<String> = pieces
         .iter()
         .map(|piece| match piece {
@@ -12,11 +13,18 @@ pub(super) fn summary(target_dir: &Path, pieces: &[Piece], holder: &str) -> Stri
             _ => piece.file().display().to_string(),
         })
         .collect();
+    let git = match setup {
+        Setup::Nothing => "",
+        Setup::Repository => " It will start a git repository.",
+    };
     if files.is_empty() {
-        return format!("Will create an empty directory {}.", target_dir.display());
+        return format!(
+            "Will create an empty directory {}.{git}",
+            target_dir.display()
+        );
     }
     format!(
-        "Will create {} with {}.",
+        "Will create {} with {}.{git}",
         target_dir.display(),
         files.join(", ")
     )

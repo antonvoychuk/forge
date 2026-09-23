@@ -5,8 +5,10 @@ mod cli;
 mod error;
 mod files;
 mod generate;
+mod git;
 mod interactive;
 mod render;
+mod requirements;
 mod system;
 mod target;
 

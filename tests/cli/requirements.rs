@@ -2,6 +2,20 @@
 
 use super::*;
 
+/// A directory holding one program, whose body is `script`, for a `PATH` that
+/// lets forge find only what a test allows.
+fn bin_dir_with(program: &str, script: &str) -> tempfile::TempDir {
+    use std::os::unix::fs::PermissionsExt;
+
+    let bin_dir = tempfile::tempdir().unwrap_or_else(|e| panic!("temporary directory: {e}"));
+    let path = bin_dir.path().join(program);
+    fs::write(&path, format!("#!/bin/sh\n{script}\n"))
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o755))
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    bin_dir
+}
+
 #[test]
 fn without_a_license_git_is_not_needed() {
     let temp_dir = tempfile::tempdir().unwrap();
@@ -25,6 +39,46 @@ fn a_missing_git_leaves_no_holder_to_use() {
     assert_fails(&out, "no name configured in git");
     assert!(stderr(&out).contains("--holder"));
     assert!(!temp_dir.path().join("demo").exists());
+}
+
+#[test]
+fn a_git_that_is_too_old_is_refused_before_anything_is_written() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let bin_dir = bin_dir_with("git", "echo git version 2.25.1");
+    let mut process = interactive(temp_dir.path(), &["demo", "--no-license", "-y"]);
+    process.env("PATH", bin_dir.path());
+
+    let out = finish(&mut process);
+
+    assert_fails(&out, "git 2.25.1 is too old; 2.28 or newer is needed");
+    assert!(stderr(&out).contains("--no-git"));
+    assert!(files_in(temp_dir.path()).is_empty());
+}
+
+#[test]
+fn a_missing_git_is_refused_when_a_repository_is_wanted() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let mut process = interactive(temp_dir.path(), &["demo", "--no-license", "-y"]);
+    process.env("PATH", temp_dir.path().join("no-such-dir"));
+
+    let out = finish(&mut process);
+
+    assert_fails(&out, "git not found");
+    assert!(stderr(&out).contains("--no-git"));
+    assert!(files_in(temp_dir.path()).is_empty());
+}
+
+#[test]
+fn an_old_git_does_not_matter_when_git_is_not_used() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let bin_dir = bin_dir_with("git", "echo git version 2.25.1");
+    let mut process = interactive(temp_dir.path(), &["demo", "--no-license", "--no-git", "-y"]);
+    process.env("PATH", bin_dir.path());
+
+    let out = finish(&mut process);
+
+    assert_ok(&out);
+    assert!(temp_dir.path().join("demo/README.md").exists());
 }
 
 #[test]

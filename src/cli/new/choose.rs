@@ -3,6 +3,7 @@
 use super::NewArgs;
 use crate::base::{self, Piece};
 use crate::cli::Stop;
+use crate::git::Setup;
 use crate::{interactive, system};
 
 /// A flag settles the description; `-y` alone leaves it out. It has to be
@@ -52,4 +53,15 @@ pub(super) fn choose_holder(args: &NewArgs) -> Result<String, Stop> {
         )),
         (suggestion, false) => interactive::holder(suggestion.as_deref())?.ok_or(Stop::Cancelled),
     }
+}
+
+/// A flag settles the git setup; `-y` alone starts a repository.
+pub(super) fn choose_git(args: &NewArgs) -> Result<Setup, Stop> {
+    Ok(if args.no_git {
+        Setup::Nothing
+    } else if args.yes {
+        Setup::Repository
+    } else {
+        interactive::git()?.ok_or(Stop::Cancelled)?
+    })
 }

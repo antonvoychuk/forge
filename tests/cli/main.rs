@@ -6,16 +6,17 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 mod base_files;
+mod git;
 mod interactive;
 mod refusals;
 mod requirements;
 
-/// A `forge` command that runs in `dir` and never prompts (`-y`). Git
-/// ignores the machine's own configuration and reports `user.name` as
-/// "Test Holder".
+/// A `forge` command that runs in `dir`, never prompts (`-y`) and leaves git
+/// out. Git ignores the machine's own configuration and reports `user.name`
+/// as "Test Holder".
 fn command(dir: &Path, args: &[&str]) -> Command {
     let mut process = interactive(dir, args);
-    process.arg("-y");
+    process.args(["-y", "--no-git"]);
     process
 }
 
@@ -74,4 +75,24 @@ fn files_in(dir: &Path) -> Vec<String> {
 fn read(dir: &Path, file: impl AsRef<Path>) -> String {
     let file = file.as_ref();
     fs::read_to_string(dir.join(file)).unwrap_or_else(|e| panic!("{}: {e}", file.display()))
+}
+
+/// Runs `forge args -y` with git left on.
+fn run_with_git(dir: &Path, args: &[&str]) -> Output {
+    let mut process = interactive(dir, args);
+    process.arg("-y");
+    finish(&mut process)
+}
+
+/// Runs git in `dir`, ignoring the machine's own configuration.
+fn git(dir: &Path, args: &[&str]) -> String {
+    let out = Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .output()
+        .unwrap_or_else(|e| panic!("failed to run git: {e}"));
+    assert!(out.status.success(), "{}", stderr(&out));
+    String::from_utf8_lossy(&out.stdout).into_owned()
 }

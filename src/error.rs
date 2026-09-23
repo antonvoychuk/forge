@@ -13,6 +13,18 @@ pub enum Error {
         reason: &'static str,
     },
     AlreadyExists(PathBuf),
+    /// A program forge needs can't be used.
+    Requirement {
+        program: &'static str,
+        needed_for: &'static str,
+        skip: &'static str,
+        unmet: Unmet,
+    },
+    /// An external command failed.
+    Command {
+        command: String,
+        failure: Failure,
+    },
     /// A template uses a variable nothing sets.
     UnsetVariable {
         path: PathBuf,
@@ -28,6 +40,19 @@ pub enum Error {
     Incomplete {
         path: PathBuf,
         cause: Box<Error>,
+    },
+}
+
+/// Why a required program can't be used.
+#[derive(Debug)]
+pub enum Unmet {
+    Missing,
+    /// It is installed but fails to run; holds what it said.
+    Broken(String),
+    /// It is older than the oldest version that will do, as (major, minor).
+    TooOld {
+        found: String,
+        min: (u32, u32),
     },
 }
 
@@ -53,6 +78,32 @@ impl fmt::Display for Error {
                     path.display()
                 )
             }
+            Error::Requirement {
+                program,
+                needed_for,
+                skip,
+                unmet,
+            } => {
+                let (problem, need) = match unmet {
+                    Unmet::Missing => (format!("{program} not found"), "it".to_string()),
+                    Unmet::Broken(said) => (
+                        format!("{program} failed to run ({said})"),
+                        "it".to_string(),
+                    ),
+                    Unmet::TooOld {
+                        found,
+                        min: (major, minor),
+                    } => (
+                        format!("{program} {found} is too old"),
+                        format!("{major}.{minor} or newer"),
+                    ),
+                };
+                write!(
+                    f,
+                    "{problem}; {need} is needed {needed_for} (pass {skip} to skip)"
+                )
+            }
+            Error::Command { command, failure } => write!(f, "{command}: {failure}"),
             Error::UnsetVariable { path, name } => write!(
                 f,
                 "{}: the template uses {{{{{name}}}}}, which nothing sets",

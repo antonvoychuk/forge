@@ -1,10 +1,12 @@
-//! What forge reads from the outside world: git's identity and the date.
+//! What forge asks of the system: git's identity, the date, and running programs.
 
+use std::ffi::OsStr;
 use std::io::{self, ErrorKind};
+use std::path::Path;
 use std::process::{Command, Output};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::error::Failure;
+use crate::error::{Error, Failure};
 
 /// git's `user.name`, or `None` when it is unset, blank, or git isn't
 /// installed: the LICENSE holder falls back to it, but doesn't need it.
@@ -85,6 +87,42 @@ fn exited(output: &Output) -> Failure {
     Failure::Exited {
         status: output.status,
         said: String::from_utf8_lossy(&output.stderr).trim().to_string(),
+    }
+}
+
+/// Runs `program` with `args` in `dir` and returns its output. A failure
+/// names the command and what it printed.
+pub fn capture<S: AsRef<OsStr>>(dir: &Path, program: &str, args: &[S]) -> Result<Vec<u8>, Error> {
+    capture_without(dir, program, args, &[])
+}
+
+/// Like `capture`, with the variables in `unset` removed from the environment.
+pub fn capture_without<S: AsRef<OsStr>>(
+    dir: &Path,
+    program: &str,
+    args: &[S],
+    unset: &[String],
+) -> Result<Vec<u8>, Error> {
+    let command = std::iter::once(program.into())
+        .chain(args.first().map(|arg| arg.as_ref().to_string_lossy()))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let mut process = Command::new(program);
+    process.args(args).current_dir(dir);
+    for name in unset {
+        process.env_remove(name);
+    }
+    let output = process.output().map_err(|cause| Error::Command {
+        command: command.clone(),
+        failure: Failure::NotStarted(cause),
+    })?;
+    if output.status.success() {
+        Ok(output.stdout)
+    } else {
+        Err(Error::Command {
+            command,
+            failure: exited(&output),
+        })
     }
 }
 

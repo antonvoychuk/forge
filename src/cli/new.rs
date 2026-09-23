@@ -11,8 +11,11 @@ use clap::builder::PossibleValuesParser;
 use super::Stop;
 use crate::base::{self, Base, Piece, Values};
 use crate::error::Error;
-use crate::{generate, interactive, system, target};
-use choose::{choose_description, choose_holder, choose_pieces};
+use crate::generate::Step;
+use crate::git::Setup;
+use crate::requirements::Requirement;
+use crate::{generate, git, interactive, requirements, system, target};
+use choose::{choose_description, choose_git, choose_holder, choose_pieces};
 use summary::summary;
 
 #[derive(Args)]
@@ -49,6 +52,9 @@ pub(super) struct NewArgs {
     /// Skip the .gitignore.
     #[arg(long)]
     no_gitignore: bool,
+    /// Skip git: no repository.
+    #[arg(long)]
+    no_git: bool,
     /// Accept every default without prompting.
     #[arg(long, short)]
     yes: bool,
@@ -86,7 +92,12 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
     };
     let description = choose_description(&args, &pieces)?;
 
-    if !args.yes && !interactive::confirm(&summary(&target_dir, &pieces, &holder))? {
+    let setup = choose_git(&args)?;
+    if setup != Setup::Nothing {
+        check_requirements(&target_dir, &[&git::FOR_REPOSITORY])?;
+    }
+
+    if !args.yes && !interactive::confirm(&summary(&target_dir, &pieces, &holder, setup))? {
         return Err(Stop::Cancelled);
     }
     let values = Values {
@@ -100,7 +111,8 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
         pieces: &pieces,
         values: &values,
     };
-    generate::new_project(&target_dir, &[&base])?;
+    let steps: Vec<&dyn Step> = vec![&base];
+    generate::new_project(&target_dir, &steps, setup)?;
     println!("Generated {name} at {}", target_dir.display());
     Ok(())
 }
@@ -124,4 +136,11 @@ fn choose_dir(args: &NewArgs, name: &str) -> Result<PathBuf, Stop> {
 /// Checks that `dir` names a directory that can be created.
 fn check_dir(dir: &Path) -> Result<(), Error> {
     target::ensure_target_free(&target::resolve_dir(dir)?)
+}
+
+/// Checks that the programs the language needs are installed and recent
+/// enough. They are run from the nearest directory of the target that exists,
+/// because a file there can select a different version of a program.
+fn check_requirements(target_dir: &Path, needs: &[&Requirement]) -> Result<(), Error> {
+    requirements::check(target::existing_ancestor(target_dir)?, needs)
 }

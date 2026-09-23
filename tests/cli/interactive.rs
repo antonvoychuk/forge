@@ -96,3 +96,16 @@ fn ctrl_c_exits_the_way_an_uncaught_signal_normally_would() {
         .unwrap_or_else(|e| panic!("failed to wait for forge: {e}"));
     assert_eq!(status.code(), Some(130));
 }
+
+#[test]
+fn without_a_terminal_the_git_prompt_names_the_flags_that_answer() {
+    let temp_dir = tempfile::tempdir().unwrap();
+
+    let out = finish(&mut interactive(
+        temp_dir.path(),
+        &["demo", "--dir", "demo", "--no-license", "--no-readme"],
+    ));
+
+    assert_fails(&out, "--no-git");
+    assert!(files_in(temp_dir.path()).is_empty());
+}

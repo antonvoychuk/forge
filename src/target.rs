@@ -1,7 +1,7 @@
 //! The target directory: name rules, path resolution and creation.
 
 use std::fs;
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind};
 use std::path::{Component, Path, PathBuf};
 
 use crate::error::Error;
@@ -82,6 +82,20 @@ pub fn resolve_dir(dir: &Path) -> Result<PathBuf, Error> {
     Ok(resolved)
 }
 
+/// The closest directory at or above `path` that exists.
+pub fn existing_ancestor(path: &Path) -> Result<&Path, Error> {
+    for dir in path.ancestors() {
+        if present(dir)? && dir.is_dir() {
+            return Ok(dir);
+        }
+    }
+    Err(Error::Io {
+        path: path.to_path_buf(),
+        action: "failed to find an existing directory above",
+        cause: io::Error::from(ErrorKind::NotFound),
+    })
+}
+
 /// Refuses a target that exists, a dangling symlink included.
 pub fn ensure_target_free(dir: &Path) -> Result<(), Error> {
     let target_dir = resolve_dir(dir)?;
@@ -108,5 +122,19 @@ mod tests {
                 "{name:?}"
             );
         }
+    }
+
+    #[test]
+    fn the_closest_existing_directory_is_found_and_a_path_through_a_file_is_an_error() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let file = temp_dir.path().join("file");
+        fs::write(&file, "").unwrap();
+
+        let below_missing = temp_dir.path().join("missing/deeper");
+        let below_file = file.join("below");
+
+        assert_eq!(existing_ancestor(&below_missing).unwrap(), temp_dir.path());
+        let err = existing_ancestor(&below_file).unwrap_err();
+        assert!(matches!(err, Error::Io { .. }), "{err:?}");
     }
 }
