@@ -55,12 +55,14 @@ pub(super) fn choose_holder(args: &NewArgs) -> Result<String, Stop> {
     }
 }
 
-/// A flag settles the git setup; `-y` alone starts a repository.
+/// A flag settles the git setup; `-y` alone starts a repository and commits.
 pub(super) fn choose_git(args: &NewArgs) -> Result<Setup, Stop> {
     Ok(if args.no_git {
         Setup::Nothing
-    } else if args.yes {
+    } else if args.no_commit {
         Setup::Repository
+    } else if args.yes {
+        Setup::Commit
     } else {
         interactive::git()?.ok_or(Stop::Cancelled)?
     })

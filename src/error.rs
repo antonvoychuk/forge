@@ -63,6 +63,8 @@ pub enum Failure {
     NotStarted(io::Error),
     /// It ran and failed; `said` is what it wrote to stderr.
     Exited { status: ExitStatus, said: String },
+    /// It ran, but produced something forge can't use; holds what is wrong.
+    Unreadable(String),
 }
 
 impl fmt::Display for Error {
@@ -131,6 +133,9 @@ impl fmt::Display for Failure {
             }
             Failure::Exited { status, said } if said.is_empty() => write!(f, "failed ({status})"),
             Failure::Exited { status, said } => write!(f, "failed ({status}): {said}"),
+            Failure::Unreadable(detail) => {
+                write!(f, "produced something forge can't use ({detail})")
+            }
         }
     }
 }

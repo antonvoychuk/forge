@@ -52,9 +52,12 @@ pub(super) struct NewArgs {
     /// Skip the .gitignore.
     #[arg(long)]
     no_gitignore: bool,
-    /// Skip git: no repository.
+    /// Skip git entirely: no repository, no commit.
     #[arg(long)]
     no_git: bool,
+    /// Start the repository but don't commit.
+    #[arg(long)]
+    no_commit: bool,
     /// Accept every default without prompting.
     #[arg(long, short)]
     yes: bool,

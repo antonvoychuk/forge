@@ -128,6 +128,14 @@ pub struct Base<'a> {
 }
 
 impl Step for Base<'_> {
+    fn name(&self) -> String {
+        "base files".to_string()
+    }
+
+    fn summary(&self) -> String {
+        "The starting point every new repository needs.".to_string()
+    }
+
     fn write(&self, dir: &Path) -> Result<(), Error> {
         let vars = self.values.vars();
         for piece in self.pieces {

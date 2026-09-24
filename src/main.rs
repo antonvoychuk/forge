@@ -11,6 +11,7 @@ mod render;
 mod requirements;
 mod system;
 mod target;
+mod text;
 
 use std::process::ExitCode;
 

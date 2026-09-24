@@ -5,16 +5,24 @@ use std::path::Path;
 use crate::error::Error;
 use crate::git::{self, Setup};
 use crate::target::create_target;
+use crate::text;
 
-/// One part of a new project, written into the directory in its turn.
+/// One part of a new project. Its files are committed together, under a
+/// message made from its name and summary.
 pub trait Step {
+    /// What the part is called in a commit subject: "base files".
+    fn name(&self) -> String;
+
+    /// What the part is for, in a sentence or two, for a commit body.
+    fn summary(&self) -> String;
+
     /// Writes the step's files into `dir`, which already exists.
     fn write(&self, dir: &Path) -> Result<(), Error>;
 }
 
 /// Creates `target_dir`, which must not exist, and runs `steps` in it. `setup`
-/// says how much git to use: none, or a repository. A failure after the
-/// directory exists says where it was left.
+/// says how much git to use: none, a repository, or a commit per step. A
+/// failure after the directory exists says where it was left.
 pub fn new_project(target_dir: &Path, steps: &[&dyn Step], setup: Setup) -> Result<(), Error> {
     create_target(target_dir)?;
     populate(target_dir, steps, setup).map_err(|cause| Error::Incomplete {
@@ -29,6 +37,76 @@ fn populate(target_dir: &Path, steps: &[&dyn Step], setup: Setup) -> Result<(), 
     }
     for step in steps {
         step.write(target_dir)?;
+        if setup == Setup::Commit {
+            commit(target_dir, &message(&[*step]))?;
+        }
     }
     Ok(())
+}
+
+/// Commits what the parts wrote, if they wrote anything.
+fn commit(dir: &Path, message: &str) -> Result<(), Error> {
+    let files = git::changes(dir)?;
+    if files.is_empty() {
+        return Ok(());
+    }
+    git::commit(dir, message, &files)
+}
+
+/// The commit message for the `steps` committed together: a subject naming
+/// them, then what each is for.
+pub fn message(steps: &[&dyn Step]) -> String {
+    let names: Vec<String> = steps.iter().map(|step| step.name()).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let body: Vec<String> = steps
+        .iter()
+        .map(|step| format!("{}\n", step.summary()))
+        .collect();
+    format!(
+        "chore: add {}\n\n{}",
+        text::join_and(&names),
+        body.join("\n")
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Part(String, String);
+
+    fn part(name: &str, summary: &str) -> Part {
+        Part(name.to_string(), summary.to_string())
+    }
+
+    impl Step for Part {
+        fn name(&self) -> String {
+            self.0.clone()
+        }
+
+        fn summary(&self) -> String {
+            self.1.clone()
+        }
+
+        fn write(&self, _: &Path) -> Result<(), Error> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_message_names_the_parts_and_gives_each_its_own_paragraph() {
+        let a = part("base files", "README.md and LICENSE.");
+        let b = part("second part", "Its summary.");
+        let c = part("third part", "Another summary.");
+
+        assert_eq!(
+            message(&[&a]),
+            "chore: add base files\n\nREADME.md and LICENSE.\n"
+        );
+        assert_eq!(
+            message(&[&a, &b, &c]),
+            "chore: add base files, second part and third part\n\n\
+             README.md and LICENSE.\n\nIts summary.\n\nAnother summary.\n"
+        );
+    }
 }

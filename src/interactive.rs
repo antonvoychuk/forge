@@ -174,16 +174,25 @@ pub fn holder(suggestion: Option<&str>) -> Result<Option<String>, String> {
     }
 }
 
-/// Whether to start a repository.
+/// Whether to start a repository and, if so, whether to commit.
 pub fn git() -> Result<Option<Setup>, String> {
-    require_terminal("pass -y to start a repository, or --no-git to skip it")?;
-    let started = yes_or_no("Start a git repository?")?;
-    Ok(started.map(|started| {
-        if started {
-            Setup::Repository
-        } else {
-            Setup::Nothing
-        }
+    require_terminal(
+        "pass -y to start a repository and commit, or --no-git or --no-commit \
+         to stop short",
+    )?;
+    let Some(init) = yes_or_no("Start a git repository?")? else {
+        return Ok(None);
+    };
+    if !init {
+        return Ok(Some(Setup::Nothing));
+    }
+    let Some(commit) = yes_or_no("Commit the files?")? else {
+        return Ok(None);
+    };
+    Ok(Some(if commit {
+        Setup::Commit
+    } else {
+        Setup::Repository
     }))
 }
 

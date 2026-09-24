@@ -8,7 +8,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- Once the files are written, forge starts a git repository on `main`.
+- Once the files are written, forge starts a git repository on `main` and
+  commits them as `chore: add base files`. `--no-commit` skips the commit and
   `--no-git` skips git.
 - Interactive mode: `forge new` prompts for whatever the arguments leave open,
   then shows a summary to confirm; the directory question starts from `./NAME`

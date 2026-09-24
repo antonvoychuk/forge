@@ -15,7 +15,10 @@ pub(super) fn summary(target_dir: &Path, pieces: &[Piece], holder: &str, setup: 
         .collect();
     let git = match setup {
         Setup::Nothing => "",
-        Setup::Repository => " It will start a git repository.",
+        Setup::Commit if !files.is_empty() => {
+            " It will start a git repository and commit the files."
+        }
+        _ => " It will start a git repository.",
     };
     if files.is_empty() {
         return format!(

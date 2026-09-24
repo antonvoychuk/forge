@@ -4,7 +4,7 @@ Forge a working repository in one command: base files, a language scaffold and a
 
 ## Install
 
-Needs [Rust](https://rustup.rs/) and git 2.28 or newer.
+Needs a Unix system, [Rust](https://rustup.rs/) and git 2.28 or newer.
 
 ```sh
 cargo install --git https://github.com/antonvoychuk/forge --locked
@@ -24,8 +24,9 @@ summary to confirm. For the directory, it starts from `./NAME` and can be
 edited. `-y` accepts every default and never prompts.
 
 It creates a `README.md`, a `LICENSE`, a `CHANGELOG.md` and a `.gitignore` in a
-target that must not already exist, then starts a git repository on `main`.
-`--no-git` skips git.
+target that must not already exist, then starts a git repository on `main` and
+commits the files as `chore: add base files`. `--no-commit` skips the commit
+and `--no-git` skips git.
 
 `--dir` chooses the directory to create instead of `./NAME`, `--description`
 adds a line about the project to the README, `--license` names the license,
