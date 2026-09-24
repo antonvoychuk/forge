@@ -11,6 +11,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Once the files are written, forge starts a git repository on `main` and
   commits them as `chore: add base files`. `--no-commit` skips the commit and
   `--no-git` skips git.
+- A warning when the LICENSE holder is git's name but the new repository commits
+  under another, which a different git identity for the directory causes.
 - Interactive mode: `forge new` prompts for whatever the arguments leave open,
   then shows a summary to confirm; the directory question starts from `./NAME`
   and can be edited. `-y` accepts every default and never prompts. Ctrl+C

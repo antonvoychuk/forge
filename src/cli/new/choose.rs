@@ -36,22 +36,26 @@ pub(super) fn choose_pieces(args: &NewArgs) -> Result<Vec<Piece>, Stop> {
 }
 
 /// The LICENSE holder: `--holder`, or else git's `user.name`, edited by the
-/// user unless `--yes`.
-pub(super) fn choose_holder(args: &NewArgs) -> Result<String, Stop> {
+/// user unless `--yes`. Also says whether it is still git's name.
+pub(super) fn choose_holder(args: &NewArgs) -> Result<(String, bool), Stop> {
     if let Some(holder) = &args.holder {
         let holder = holder.trim();
         base::check_holder(holder).map_err(|e| Stop::Failed(format!("--holder: {e}")))?;
-        return Ok(holder.to_string());
+        return Ok((holder.to_string(), false));
     }
     let configured = system::git_user_name()?;
     match (configured, args.yes) {
-        (Some(name), true) => Ok(name),
+        (Some(name), true) => Ok((name, true)),
         (None, true) => Err(Stop::Failed(
             "no name configured in git (git config user.name), and --yes can't prompt: \
              set user.name, pass --holder or run without --yes"
                 .to_string(),
         )),
-        (suggestion, false) => interactive::holder(suggestion.as_deref())?.ok_or(Stop::Cancelled),
+        (suggestion, false) => {
+            let holder = interactive::holder(suggestion.as_deref())?.ok_or(Stop::Cancelled)?;
+            let from_git = suggestion.as_deref() == Some(holder.as_str());
+            Ok((holder, from_git))
+        }
     }
 }
 

@@ -69,6 +69,23 @@ pub fn changes(dir: &Path) -> Result<Vec<PathBuf>, Error> {
     parse_changes(&status)
 }
 
+/// The name commits in `dir` are made under: git's `user.name` there, or
+/// `None` when it is unset or blank.
+pub fn user_name(dir: &Path) -> Result<Option<String>, Error> {
+    match git(dir, &["config", "--get", "user.name"]) {
+        Ok(output) => {
+            let name = String::from_utf8_lossy(&output).trim().to_string();
+            Ok((!name.is_empty()).then_some(name))
+        }
+        // Exit 1: the key isn't set.
+        Err(Error::Command {
+            failure: Failure::Exited { status, .. },
+            ..
+        }) if status.code() == Some(1) => Ok(None),
+        Err(other) => Err(other),
+    }
+}
+
 /// Commits `files` under the identity and settings git is configured with.
 pub fn commit(dir: &Path, message: &str, files: &[PathBuf]) -> Result<(), Error> {
     let mut add: Vec<&OsStr> = vec!["add".as_ref(), "--force".as_ref(), "--".as_ref()];

@@ -100,6 +100,91 @@ fn a_git_dir_in_the_environment_does_not_send_git_to_another_repository() {
     assert_eq!(git(&other, &["rev-list", "--all", "--count"]), "0\n");
 }
 
+/// Runs forge in a directory where git names the user "Work Name", but only
+/// inside a repository there; anywhere else the name is "Holder Name".
+fn in_a_work_directory(args: &[&str]) -> (tempfile::TempDir, Output) {
+    let temp_dir = tempfile::tempdir().unwrap_or_else(|e| panic!("temporary directory: {e}"));
+    let root = temp_dir
+        .path()
+        .canonicalize()
+        .unwrap_or_else(|e| panic!("{}: {e}", temp_dir.path().display()));
+    let work = root.join("work");
+    let work_config = root.join("work.gitconfig");
+    let config = format!(
+        "[user]\n\tname = Holder Name\n\temail = holder@example.com\n\
+         [includeIf \"gitdir:{}/\"]\n\tpath = {}\n",
+        work.display(),
+        work_config.display()
+    );
+    for (path, text) in [
+        (root.join("gitconfig"), config.as_str()),
+        (work_config, "[user]\n\tname = Work Name\n"),
+    ] {
+        fs::write(&path, text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    }
+    fs::create_dir(&work).unwrap_or_else(|e| panic!("{}: {e}", work.display()));
+    let mut process = interactive(&work, args);
+    process
+        .env_remove("GIT_CONFIG_COUNT")
+        .env("GIT_CONFIG_GLOBAL", root.join("gitconfig"));
+    let out = finish(&mut process);
+    (temp_dir, out)
+}
+
+#[test]
+fn a_holder_the_commits_do_not_carry_is_warned_about() {
+    let (temp_dir, out) = in_a_work_directory(&["demo", "-y"]);
+
+    assert_ok(&out);
+    assert!(
+        stderr(&out).contains(
+            "forge: warning: the LICENSE holder is \"Holder Name\", but commits in the new \
+             repository are made as \"Work Name\""
+        ),
+        "{}",
+        stderr(&out)
+    );
+    let project = temp_dir.path().join("work/demo");
+    assert!(read(&project, "LICENSE").contains("Holder Name"));
+    assert_eq!(git(&project, &["log", "--format=%an"]), "Work Name\n");
+}
+
+#[test]
+fn no_warning_without_commits_or_a_license() {
+    for args in [
+        &["demo", "-y", "--no-commit"][..],
+        &["demo", "-y", "--no-license"],
+        &["demo", "-y", "--no-git"],
+    ] {
+        let (_temp_dir, out) = in_a_work_directory(args);
+
+        assert_ok(&out);
+        assert!(
+            !stderr(&out).contains("warning"),
+            "{args:?}: {}",
+            stderr(&out)
+        );
+    }
+}
+
+#[test]
+fn an_explicit_holder_is_not_warned_about() {
+    let (_temp_dir, out) = in_a_work_directory(&["demo", "-y", "--holder", "Ada"]);
+
+    assert_ok(&out);
+    assert_eq!(stderr(&out), "");
+}
+
+#[test]
+fn no_warning_when_the_names_agree() {
+    let temp_dir = tempfile::tempdir().unwrap();
+
+    let out = run_with_git(temp_dir.path(), &["demo"]);
+
+    assert_ok(&out);
+    assert_eq!(stderr(&out), "");
+}
+
 #[test]
 fn a_file_the_users_global_gitignore_hides_is_still_committed() {
     let temp_dir = tempfile::tempdir().unwrap_or_else(|e| panic!("temporary directory: {e}"));

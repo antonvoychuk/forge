@@ -83,11 +83,12 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
     let target_dir = choose_dir(&args, &name)?;
 
     let pieces = choose_pieces(&args)?;
-    let (holder, year) = if pieces.contains(&Piece::License) {
+    let (holder, from_git, year) = if pieces.contains(&Piece::License) {
         let year = system::current_year()?;
-        (choose_holder(&args)?, year)
+        let (holder, from_git) = choose_holder(&args)?;
+        (holder, from_git, year)
     } else {
-        (String::new(), String::new())
+        (String::new(), false, String::new())
     };
     let license = match &args.license {
         Some(id) => base::find_license(id).ok_or_else(|| format!("unknown license {id:?}"))?,
@@ -103,6 +104,7 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
     if !args.yes && !interactive::confirm(&summary(&target_dir, &pieces, &holder, setup))? {
         return Err(Stop::Cancelled);
     }
+    let git_holder = from_git.then(|| holder.clone());
     let values = Values {
         name: name.clone(),
         holder,
@@ -115,7 +117,10 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
         values: &values,
     };
     let steps: Vec<&dyn Step> = vec![&base];
-    generate::new_project(&target_dir, &steps, setup)?;
+    let warnings = generate::new_project(&target_dir, &steps, setup, git_holder.as_deref())?;
+    for warning in warnings {
+        eprintln!("forge: warning: {warning}");
+    }
     println!("Generated {name} at {}", target_dir.display());
     Ok(())
 }
