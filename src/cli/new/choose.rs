@@ -1,10 +1,13 @@
 //! The choices of `forge new`: each is settled by a flag, or asked of the user.
 
+use std::path::Path;
+
 use super::NewArgs;
 use crate::base::{self, Piece};
 use crate::cli::Stop;
-use crate::git::Setup;
-use crate::{interactive, system};
+use crate::error::plain;
+use crate::git::{Remote, Setup};
+use crate::{git, interactive, system};
 
 /// A flag settles the description; `-y` alone leaves it out. It has to be
 /// written somewhere, so the question is asked only when the README exists.
@@ -70,4 +73,109 @@ pub(super) fn choose_git(args: &NewArgs) -> Result<Setup, Stop> {
     } else {
         interactive::git()?.ok_or(Stop::Cancelled)?
     })
+}
+
+/// The remote's URL: `--remote`, or else, when the user is asked, an answer.
+/// `None` when there is none. It is asked for only when git can use it as a
+/// remote.
+pub(super) fn choose_remote_url(args: &NewArgs, setup: Setup) -> Result<Option<String>, Stop> {
+    let url = match &args.remote {
+        Some(url) => url.trim().to_string(),
+        None if args.yes || setup == Setup::Nothing => return Ok(None),
+        None => match interactive::remote()? {
+            Some(url) => url,
+            None => return Ok(None),
+        },
+    };
+    git::check_url(&url).map_err(|e| Stop::Failed(format!("--remote: {e}")))?;
+    absolute_if_local(url).map(Some)
+}
+
+/// `url`, made absolute when it is a path that exists relative to where forge
+/// was run: git reads a relative path from the new project's directory, which
+/// is somewhere else. Like git, anything that exists is taken to be a path.
+fn absolute_if_local(url: String) -> Result<String, Stop> {
+    let path = Path::new(&url);
+    if !path.is_relative() || !path.exists() {
+        return Ok(url);
+    }
+    let absolute = std::path::absolute(path)
+        .map_err(|e| Stop::Failed(format!("--remote: {url}: {}", plain(&e))))?;
+    absolute.into_os_string().into_string().map_err(|_| {
+        Stop::Failed(format!(
+            "--remote: {url}: the current directory's path is not valid UTF-8"
+        ))
+    })
+}
+
+/// The remote the repository gets and whether to push to it: the flags
+/// settle it, and without one, `-y` leaves it unpushed and otherwise the
+/// user is asked. There is no remote without git, and nothing to push
+/// without commits.
+pub(super) fn choose_remote(
+    args: &NewArgs,
+    setup: Setup,
+    remote_url: Option<String>,
+) -> Result<Option<Remote>, Stop> {
+    let Some(url) = remote_url.filter(|_| setup != Setup::Nothing) else {
+        return Ok(None);
+    };
+    let push = match push_from_flags(setup, args.push, args.no_push, args.yes) {
+        Push::Yes => true,
+        Push::No => false,
+        Push::Ask => interactive::push(&git::redact_url(&url))?.ok_or(Stop::Cancelled)?,
+    };
+    Ok(Some(Remote { url, push }))
+}
+
+/// What the flags settle about pushing.
+#[derive(Debug, PartialEq, Eq)]
+enum Push {
+    Yes,
+    No,
+    /// The flags leave it open, so the user is asked.
+    Ask,
+}
+
+/// Whether to push: never without a commit or with `--no-push`, always with
+/// `--push`, and otherwise not with `-y` and up to the user.
+fn push_from_flags(setup: Setup, push: bool, no_push: bool, yes: bool) -> Push {
+    if setup != Setup::Commit || no_push {
+        Push::No
+    } else if push {
+        Push::Yes
+    } else if yes {
+        Push::No
+    } else {
+        Push::Ask
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pushing_is_settled_by_the_flags_and_left_to_the_user_otherwise() {
+        use Push::{Ask, No, Yes};
+        let commit = Setup::Commit;
+        // Setup, --push, --no-push, -y.
+        for (setup, push, no_push, yes, expected) in [
+            (commit, false, false, false, Ask),
+            (commit, false, false, true, No),
+            (commit, true, false, false, Yes),
+            (commit, true, false, true, Yes),
+            (commit, false, true, false, No),
+            (commit, false, true, true, No),
+            (Setup::Repository, true, false, false, No),
+            (Setup::Repository, false, false, false, No),
+            (Setup::Nothing, true, false, false, No),
+        ] {
+            assert_eq!(
+                push_from_flags(setup, push, no_push, yes),
+                expected,
+                "{push} {no_push} {yes}"
+            );
+        }
+    }
 }

@@ -4,7 +4,7 @@ use std::fmt;
 use std::path::Path;
 
 use crate::error::Error;
-use crate::git::{self, Setup};
+use crate::git::{self, Remote, Setup};
 use crate::target::create_target;
 use crate::text;
 
@@ -25,6 +25,8 @@ pub trait Step {
 pub enum Warning {
     /// The LICENSE holder is not the name the commits carry.
     Committer { holder: String, committer: String },
+    /// A push was asked for, but no commit was made.
+    NothingToPush,
 }
 
 impl fmt::Display for Warning {
@@ -35,12 +37,14 @@ impl fmt::Display for Warning {
                 "the LICENSE holder is {holder:?}, but commits in the new repository are made \
                  as {committer:?}: git uses a different identity for this directory"
             ),
+            Warning::NothingToPush => write!(f, "nothing was pushed: no commit was made"),
         }
     }
 }
 
 /// Creates `target_dir`, which must not exist, and runs `steps` in it. `setup`
-/// says how much git to use: none, a repository, or a commit per step.
+/// says how much git to use: none, a repository, or a commit per step. `remote`
+/// is where the repository sends its commits; pushing them is `push`'s job.
 /// `holder` is the LICENSE holder when it is git's configured name, which the
 /// new repository's own configuration can override. A failure after the
 /// directory exists says where it was left.
@@ -49,9 +53,26 @@ pub fn new_project(
     steps: &[&dyn Step],
     setup: Setup,
     holder: Option<&str>,
+    remote: Option<&Remote>,
 ) -> Result<Vec<Warning>, Error> {
     create_target(target_dir)?;
-    populate(target_dir, steps, setup, holder).map_err(|cause| Error::Incomplete {
+    populate(target_dir, steps, setup, holder, remote).map_err(|cause| Error::Incomplete {
+        path: target_dir.to_path_buf(),
+        cause: Box::new(cause),
+    })
+}
+
+/// Pushes the commits of the project at `target_dir` to its remote, and says
+/// whether it did: it does not when there are no commits. A failure says that
+/// the project exists without them.
+pub fn push(target_dir: &Path) -> Result<bool, Error> {
+    let send = || {
+        if !git::has_commits(target_dir)? {
+            return Ok(false);
+        }
+        git::push(target_dir).map(|()| true)
+    };
+    send().map_err(|cause| Error::Unpushed {
         path: target_dir.to_path_buf(),
         cause: Box::new(cause),
     })
@@ -62,10 +83,14 @@ fn populate(
     steps: &[&dyn Step],
     setup: Setup,
     holder: Option<&str>,
+    remote: Option<&Remote>,
 ) -> Result<Vec<Warning>, Error> {
     let mut warnings = Vec::new();
     if setup != Setup::Nothing {
         git::init(target_dir)?;
+        if let Some(remote) = remote {
+            git::add_remote(target_dir, &remote.url)?;
+        }
     }
     if let (Setup::Commit, Some(holder)) = (setup, holder)
         && let Some(committer) = git::user_name(target_dir)?.filter(|name| name != holder)

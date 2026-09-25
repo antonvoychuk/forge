@@ -25,8 +25,12 @@ edited. `-y` accepts every default and never prompts.
 
 It creates a `README.md`, a `LICENSE`, a `CHANGELOG.md` and a `.gitignore` in a
 target that must not already exist, then starts a git repository on `main` and
-commits the files as `chore: add base files`. `--no-commit` skips the commit
-and `--no-git` skips git.
+commits the files as `chore: add base files`. `--no-commit` skips the commit and
+`--no-git` skips git. `--remote URL` adds that URL as the remote `origin` (an
+interactive run asks for one when it is not given) and asks whether to push the
+commits; `--push` and `--no-push` answer, and `-y` leaves them unpushed. git may
+not ask for a password during the push, so an HTTPS remote needs a credential
+helper. A push with no commit to send is skipped with a warning.
 
 `--dir` chooses the directory to create instead of `./NAME`, `--description`
 adds a line about the project to the README, `--license` names the license,

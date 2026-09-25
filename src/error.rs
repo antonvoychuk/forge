@@ -35,12 +35,26 @@ pub enum Error {
         action: &'static str,
         cause: io::Error,
     },
+    /// The project is complete, but its commits could not be pushed.
+    Unpushed {
+        path: PathBuf,
+        cause: Box<Error>,
+    },
     /// Generation failed after the target directory was created; the directory
     /// is left as it was.
     Incomplete {
         path: PathBuf,
         cause: Box<Error>,
     },
+}
+
+/// `cause` followed by `after`, on the same line when the cause is one line,
+/// and on a line of its own when the cause is several, so that it is not read
+/// as the end of what the cause printed.
+fn then(cause: &Error, after: &str) -> String {
+    let cause = cause.to_string();
+    let separator = if cause.contains('\n') { "\n" } else { "; " };
+    format!("{cause}{separator}{after}")
 }
 
 /// Why a required program can't be used.
@@ -116,10 +130,25 @@ impl fmt::Display for Error {
                 action,
                 cause,
             } => write!(f, "{}: {action} ({})", path.display(), plain(cause)),
+            Error::Unpushed { path, cause } => write!(
+                f,
+                "{}",
+                then(
+                    cause,
+                    &format!(
+                        "the project was created at {}, but its commits were not pushed (run \
+                         `git push --set-upstream origin main` in it once the remote accepts them)",
+                        path.display()
+                    )
+                )
+            ),
             Error::Incomplete { path, cause } => write!(
                 f,
-                "{cause}; the incomplete project was left at {}",
-                path.display()
+                "{}",
+                then(
+                    cause,
+                    &format!("the incomplete project was left at {}", path.display())
+                )
             ),
         }
     }

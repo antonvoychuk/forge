@@ -3,9 +3,15 @@
 use std::path::Path;
 
 use crate::base::Piece;
-use crate::git::Setup;
+use crate::git::{self, Remote, Setup};
 
-pub(super) fn summary(target_dir: &Path, pieces: &[Piece], holder: &str, setup: Setup) -> String {
+pub(super) fn summary(
+    target_dir: &Path,
+    pieces: &[Piece],
+    holder: &str,
+    setup: Setup,
+    remote: Option<&Remote>,
+) -> String {
     let files: Vec<String> = pieces
         .iter()
         .map(|piece| match piece {
@@ -19,6 +25,19 @@ pub(super) fn summary(target_dir: &Path, pieces: &[Piece], holder: &str, setup: 
             " It will start a git repository and commit the files."
         }
         _ => " It will start a git repository.",
+    };
+    let git = match remote {
+        Some(remote) if remote.push => {
+            format!(
+                "{git} It will add the remote origin ({}) and push to it.",
+                git::redact_url(&remote.url)
+            )
+        }
+        Some(remote) => format!(
+            "{git} It will add the remote origin ({}).",
+            git::redact_url(&remote.url)
+        ),
+        None => git.to_string(),
     };
     if files.is_empty() {
         return format!(

@@ -10,7 +10,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Once the files are written, forge starts a git repository on `main` and
   commits them as `chore: add base files`. `--no-commit` skips the commit and
-  `--no-git` skips git.
+  `--no-git` skips git. `--remote` adds the remote `origin` and asks whether to
+  push the commits; `--push` and `--no-push` answer, and `-y` leaves them
+  unpushed. A `--remote` path relative to where forge was run is made absolute,
+  a push with no commit to send is skipped with a warning, and a user name or
+  password in the URL is left out of what forge prints.
 - A warning when the LICENSE holder is git's name but the new repository commits
   under another, which a different git identity for the directory causes.
 - Interactive mode: `forge new` prompts for whatever the arguments leave open,

@@ -11,11 +11,13 @@ use clap::builder::PossibleValuesParser;
 use super::Stop;
 use crate::base::{self, Base, Piece, Values};
 use crate::error::Error;
-use crate::generate::Step;
+use crate::generate::{Step, Warning};
 use crate::git::Setup;
 use crate::requirements::Requirement;
 use crate::{generate, git, interactive, requirements, system, target};
-use choose::{choose_description, choose_git, choose_holder, choose_pieces};
+use choose::{
+    choose_description, choose_git, choose_holder, choose_pieces, choose_remote, choose_remote_url,
+};
 use summary::summary;
 
 #[derive(Args)]
@@ -58,6 +60,20 @@ pub(super) struct NewArgs {
     /// Start the repository but don't commit.
     #[arg(long)]
     no_commit: bool,
+    /// Add this URL as the remote `origin`, and ask whether to push the
+    /// commits to it.
+    #[arg(long, value_name = "URL", conflicts_with = "no_git")]
+    remote: Option<String>,
+    /// Push the commits without asking.
+    #[arg(
+        long,
+        requires = "remote",
+        conflicts_with_all = ["no_push", "no_commit"]
+    )]
+    push: bool,
+    /// Leave the commits unpushed.
+    #[arg(long, requires = "remote")]
+    no_push: bool,
     /// Accept every default without prompting.
     #[arg(long, short)]
     yes: bool,
@@ -101,7 +117,18 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
         check_requirements(&target_dir, &[&git::FOR_REPOSITORY])?;
     }
 
-    if !args.yes && !interactive::confirm(&summary(&target_dir, &pieces, &holder, setup))? {
+    let remote_url = choose_remote_url(&args, setup)?;
+    let remote = choose_remote(&args, setup, remote_url)?;
+
+    if !args.yes
+        && !interactive::confirm(&summary(
+            &target_dir,
+            &pieces,
+            &holder,
+            setup,
+            remote.as_ref(),
+        ))?
+    {
         return Err(Stop::Cancelled);
     }
     let git_holder = from_git.then(|| holder.clone());
@@ -117,7 +144,18 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
         values: &values,
     };
     let steps: Vec<&dyn Step> = vec![&base];
-    let warnings = generate::new_project(&target_dir, &steps, setup, git_holder.as_deref())?;
+    let mut warnings = generate::new_project(
+        &target_dir,
+        &steps,
+        setup,
+        git_holder.as_deref(),
+        remote.as_ref(),
+    )?;
+    let to_push = remote.as_ref().is_some_and(|remote| remote.push);
+    let pushed = to_push && generate::push(&target_dir)?;
+    if !pushed && (args.push || to_push) {
+        warnings.push(Warning::NothingToPush);
+    }
     for warning in warnings {
         eprintln!("forge: warning: {warning}");
     }

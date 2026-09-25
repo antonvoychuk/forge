@@ -195,7 +195,7 @@ mod tests {
             values: &values,
         };
 
-        new_project(&dir, &[&base], Setup::Nothing, None).unwrap();
+        new_project(&dir, &[&base], Setup::Nothing, None, None).unwrap();
 
         assert!(
             fs::read_to_string(dir.join("README.md"))

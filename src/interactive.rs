@@ -11,7 +11,7 @@ use signal_hook::iterator::Signals;
 
 use crate::base::{self, Piece};
 use crate::error::plain;
-use crate::git::Setup;
+use crate::git::{self, Setup};
 
 /// A prompt reads raw bytes, so the terminal's own Ctrl+C handling is off; it
 /// notices Ctrl+C itself and raises SIGINT again, which would otherwise kill
@@ -172,6 +172,40 @@ pub fn holder(suggestion: Option<&str>) -> Result<Option<String>, String> {
         Ok(holder) => Ok(Some(holder.trim().to_string())),
         Err(e) => Err(failed(label, e)),
     }
+}
+
+/// A URL, or `None` when nothing is typed.
+fn optional_url(label: &str, instead: &str) -> Result<Option<String>, String> {
+    require_terminal(instead)?;
+    let answer = Input::<String>::with_theme(&*theme())
+        .with_prompt(label)
+        .allow_empty(true)
+        .report(false)
+        .validate_with(|input: &String| {
+            if input.trim().is_empty() {
+                return Ok(());
+            }
+            git::check_url(input.trim())
+        })
+        .interact_text();
+    match answer {
+        Ok(text) => Ok(Some(text.trim().to_string()).filter(|text| !text.is_empty())),
+        Err(e) => Err(failed(label, e)),
+    }
+}
+
+/// The URL of the remote the commits go to; `None` when nothing is typed.
+pub fn remote() -> Result<Option<String>, String> {
+    optional_url(
+        "Remote URL (enter to skip)",
+        "pass --remote, or -y to leave it out",
+    )
+}
+
+/// Whether to push the commits to `url`.
+pub fn push(url: &str) -> Result<Option<bool>, String> {
+    require_terminal("pass --push or --no-push, or -y to leave the commits unpushed")?;
+    yes_or_no(&format!("Push the commits to {url}?"))
 }
 
 /// Whether to start a repository and, if so, whether to commit.

@@ -93,14 +93,16 @@ fn exited(output: &Output) -> Failure {
 /// Runs `program` with `args` in `dir` and returns its output. A failure
 /// names the command and what it printed.
 pub fn capture<S: AsRef<OsStr>>(dir: &Path, program: &str, args: &[S]) -> Result<Vec<u8>, Error> {
-    capture_without(dir, program, args, &[])
+    capture_with(dir, program, args, &[], &[])
 }
 
-/// Like `capture`, with the variables in `unset` removed from the environment.
-pub fn capture_without<S: AsRef<OsStr>>(
+/// Like `capture`, with the variables in `set` added to the environment and
+/// those in `unset` removed from it.
+pub fn capture_with<S: AsRef<OsStr>>(
     dir: &Path,
     program: &str,
     args: &[S],
+    set: &[(&str, &str)],
     unset: &[String],
 ) -> Result<Vec<u8>, Error> {
     let command = std::iter::once(program.into())
@@ -108,7 +110,10 @@ pub fn capture_without<S: AsRef<OsStr>>(
         .collect::<Vec<_>>()
         .join(" ");
     let mut process = Command::new(program);
-    process.args(args).current_dir(dir);
+    process
+        .args(args)
+        .envs(set.iter().copied())
+        .current_dir(dir);
     for name in unset {
         process.env_remove(name);
     }

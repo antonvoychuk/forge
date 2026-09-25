@@ -9,6 +9,7 @@ mod base_files;
 mod git;
 mod interactive;
 mod refusals;
+mod remote;
 mod requirements;
 
 /// A `forge` command that runs in `dir`, never prompts (`-y`) and leaves git
