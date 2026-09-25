@@ -11,7 +11,7 @@ use clap::builder::PossibleValuesParser;
 use super::Stop;
 use crate::base::{self, Base, Piece, Values};
 use crate::error::Error;
-use crate::generate::{Step, Warning};
+use crate::generate::{Created, Step, Warning};
 use crate::git::Setup;
 use crate::requirements::Requirement;
 use crate::{generate, git, interactive, requirements, system, target};
@@ -77,6 +77,12 @@ pub(super) struct NewArgs {
     /// Accept every default without prompting.
     #[arg(long, short)]
     yes: bool,
+    /// Say what each part wrote and committed.
+    #[arg(long, short, conflicts_with = "quiet")]
+    verbose: bool,
+    /// Print errors only.
+    #[arg(long, short)]
+    quiet: bool,
 }
 
 /// Creates a project from the arguments of `forge new`.
@@ -144,7 +150,7 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
         values: &values,
     };
     let steps: Vec<&dyn Step> = vec![&base];
-    let mut warnings = generate::new_project(
+    let mut created = generate::new_project(
         &target_dir,
         &steps,
         setup,
@@ -152,15 +158,47 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
         remote.as_ref(),
     )?;
     let to_push = remote.as_ref().is_some_and(|remote| remote.push);
-    let pushed = to_push && generate::push(&target_dir)?;
-    if !pushed && (args.push || to_push) {
-        warnings.push(Warning::NothingToPush);
+    created.pushed = to_push
+        && generate::push(&target_dir, || {
+            if !args.quiet {
+                eprintln!("Pushing to origin...");
+            }
+        })?;
+    if !created.pushed && (args.push || to_push) {
+        created.warnings.push(Warning::NothingToPush);
     }
-    for warning in warnings {
-        eprintln!("forge: warning: {warning}");
+    if !args.quiet {
+        for warning in &created.warnings {
+            eprintln!("forge: warning: {warning}");
+        }
+        print!("{}", said(&created, args.verbose, &name, &target_dir));
     }
-    println!("Generated {name} at {}", target_dir.display());
     Ok(())
+}
+
+/// What a finished run tells the user: what each part did, if `verbose`, and
+/// where the project is.
+fn said(created: &Created, verbose: bool, name: &str, target_dir: &Path) -> String {
+    let mut said = String::new();
+    if verbose {
+        for done in &created.steps {
+            said.push_str(&format!("{}\n", done.name));
+            let files: Vec<String> = done.files.iter().map(|f| f.display().to_string()).collect();
+            if files.is_empty() {
+                said.push_str("  wrote nothing\n");
+            } else {
+                said.push_str(&format!("  wrote {}\n", files.join(", ")));
+            }
+            if let Some(commit) = &done.commit {
+                said.push_str(&format!("  committed \"{commit}\"\n"));
+            }
+        }
+        if created.pushed {
+            said.push_str("pushed to origin\n");
+        }
+    }
+    said.push_str(&format!("Generated {name} at {}\n", target_dir.display()));
+    said
 }
 
 /// The directory to create: `--dir`, or else the one the user picks, starting

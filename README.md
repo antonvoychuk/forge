@@ -38,6 +38,9 @@ adds a line about the project to the README, `--license` names the license,
 one), and `--no-readme`, `--no-license`, `--no-changelog` and `--no-gitignore`
 leave a file out. The LICENSE has the current year, in UTC.
 
+`-v` says what each part wrote and committed, and `-q` prints errors only. A
+push says "Pushing to origin..." first, since it can take a while.
+
 Git can use a different identity for a directory. When the commits would carry
 another name than the LICENSE holder, forge warns.
 

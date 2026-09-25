@@ -179,3 +179,24 @@ fn a_push_with_nothing_committed_warns_instead_of_failing() {
         "0\n"
     );
 }
+
+#[test]
+fn a_push_says_it_is_under_way_unless_quiet() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let other_dir = tempfile::tempdir().unwrap();
+    let origin = bare_origin(temp_dir.path());
+    let other_origin = bare_origin(other_dir.path());
+
+    let said = run_with_git(temp_dir.path(), &["demo", "--remote", &origin, "--push"]);
+    let quiet = run_with_git(
+        other_dir.path(),
+        &["demo", "--remote", &other_origin, "--push", "-q"],
+    );
+
+    assert!(
+        stderr(&said).contains("Pushing to origin"),
+        "{}",
+        stderr(&said)
+    );
+    assert!(stderr(&quiet).is_empty(), "{}", stderr(&quiet));
+}

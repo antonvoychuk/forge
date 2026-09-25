@@ -1,9 +1,11 @@
 //! Creating a project: its directory, and the parts written into it.
 
+use std::collections::BTreeMap;
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::error::Error;
+use crate::files;
 use crate::git::{self, Remote, Setup};
 use crate::target::create_target;
 use crate::text;
@@ -19,6 +21,24 @@ pub trait Step {
 
     /// Writes the step's files into `dir`, which already exists.
     fn write(&self, dir: &Path) -> Result<(), Error>;
+}
+
+/// What a run did, for the caller to report.
+pub struct Created {
+    pub warnings: Vec<Warning>,
+    /// What each part wrote, in order.
+    pub steps: Vec<Done>,
+    /// Whether the commits were pushed.
+    pub pushed: bool,
+}
+
+/// What one part wrote and committed.
+pub struct Done {
+    pub name: String,
+    /// The files it added or changed, relative to the project.
+    pub files: Vec<PathBuf>,
+    /// The subject of its commit, when it was committed.
+    pub commit: Option<String>,
 }
 
 /// Something to tell the user about a project that was generated.
@@ -54,7 +74,7 @@ pub fn new_project(
     setup: Setup,
     holder: Option<&str>,
     remote: Option<&Remote>,
-) -> Result<Vec<Warning>, Error> {
+) -> Result<Created, Error> {
     create_target(target_dir)?;
     populate(target_dir, steps, setup, holder, remote).map_err(|cause| Error::Incomplete {
         path: target_dir.to_path_buf(),
@@ -63,13 +83,15 @@ pub fn new_project(
 }
 
 /// Pushes the commits of the project at `target_dir` to its remote, and says
-/// whether it did: it does not when there are no commits. A failure says that
-/// the project exists without them.
-pub fn push(target_dir: &Path) -> Result<bool, Error> {
+/// whether it did: it does not when there are no commits. `announce` is called
+/// just before the push starts, which can take a while. A failure says that the
+/// project exists without the commits.
+pub fn push(target_dir: &Path, announce: impl FnOnce()) -> Result<bool, Error> {
     let send = || {
         if !git::has_commits(target_dir)? {
             return Ok(false);
         }
+        announce();
         git::push(target_dir).map(|()| true)
     };
     send().map_err(|cause| Error::Unpushed {
@@ -84,8 +106,12 @@ fn populate(
     setup: Setup,
     holder: Option<&str>,
     remote: Option<&Remote>,
-) -> Result<Vec<Warning>, Error> {
-    let mut warnings = Vec::new();
+) -> Result<Created, Error> {
+    let mut created = Created {
+        warnings: Vec::new(),
+        steps: Vec::new(),
+        pushed: false,
+    };
     if setup != Setup::Nothing {
         git::init(target_dir)?;
         if let Some(remote) = remote {
@@ -95,27 +121,51 @@ fn populate(
     if let (Setup::Commit, Some(holder)) = (setup, holder)
         && let Some(committer) = git::user_name(target_dir)?.filter(|name| name != holder)
     {
-        warnings.push(Warning::Committer {
+        created.warnings.push(Warning::Committer {
             holder: holder.to_string(),
             committer,
         });
     }
     for step in steps {
+        let before = files::snapshot(target_dir)?;
         step.write(target_dir)?;
+        let mut done = Done {
+            name: step.name(),
+            files: changed(&before, &files::snapshot(target_dir)?),
+            commit: None,
+        };
         if setup == Setup::Commit {
-            commit(target_dir, &message(&[*step]))?;
+            let message = message(&[*step]);
+            if commit(target_dir, &message)? {
+                done.commit = message.lines().next().map(str::to_string);
+            }
         }
+        created.steps.push(done);
     }
-    Ok(warnings)
+    Ok(created)
 }
 
-/// Commits what the parts wrote, if they wrote anything.
-fn commit(dir: &Path, message: &str) -> Result<(), Error> {
+/// The files that are new in `after` or differ from `before`.
+fn changed(
+    before: &BTreeMap<PathBuf, Vec<u8>>,
+    after: &BTreeMap<PathBuf, Vec<u8>>,
+) -> Vec<PathBuf> {
+    after
+        .iter()
+        .filter(|(path, contents)| before.get(*path) != Some(*contents))
+        .map(|(path, _)| path.clone())
+        .collect()
+}
+
+/// Commits what the parts wrote, if they wrote anything, and says whether it
+/// did.
+fn commit(dir: &Path, message: &str) -> Result<bool, Error> {
     let files = git::changes(dir)?;
     if files.is_empty() {
-        return Ok(());
+        return Ok(false);
     }
-    git::commit(dir, message, &files)
+    git::commit(dir, message, &files)?;
+    Ok(true)
 }
 
 /// The commit message for the `steps` committed together: a subject naming
@@ -156,6 +206,23 @@ mod tests {
         fn write(&self, _: &Path) -> Result<(), Error> {
             Ok(())
         }
+    }
+
+    #[test]
+    fn a_new_or_different_file_counts_as_changed() {
+        let map = |files: &[(&str, &str)]| {
+            files
+                .iter()
+                .map(|(path, text)| (PathBuf::from(path), text.as_bytes().to_vec()))
+                .collect::<BTreeMap<_, _>>()
+        };
+        let before = map(&[("kept", "1"), ("edited", "1")]);
+        let after = map(&[("kept", "1"), ("edited", "2"), ("added", "1")]);
+
+        assert_eq!(
+            changed(&before, &after),
+            [PathBuf::from("added"), PathBuf::from("edited")]
+        );
     }
 
     #[test]

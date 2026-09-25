@@ -22,6 +22,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and can be edited. `-y` accepts every default and never prompts. Ctrl+C
   during a prompt leaves the terminal cursor visible and exits with status 130.
 - Before starting a repository, forge checks that git is 2.28 or newer.
+- `-v` says what each part wrote and committed and whether the commits were
+  pushed, and `-q` prints errors only. A push says "Pushing to origin..." first,
+  since it can take a while.
 
 ## [0.0.1] - 2026-09-20
 

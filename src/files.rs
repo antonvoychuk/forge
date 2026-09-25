@@ -1,8 +1,9 @@
 //! Reading and writing files, with the path named in every error.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::error::Error;
 
@@ -45,4 +46,44 @@ pub fn read_if_exists(path: &Path) -> Result<Option<String>, Error> {
             cause,
         }),
     }
+}
+
+/// The contents of every file under `dir`, by path relative to it, without the
+/// `.git` directory.
+// shortcut: it reads every file, which is fine for a project that has just
+// been generated and has nothing large in it.
+pub fn snapshot(dir: &Path) -> Result<BTreeMap<PathBuf, Vec<u8>>, Error> {
+    let mut files = BTreeMap::new();
+    collect(dir, Path::new(""), &mut files)?;
+    Ok(files)
+}
+
+fn collect(
+    root: &Path,
+    relative: &Path,
+    files: &mut BTreeMap<PathBuf, Vec<u8>>,
+) -> Result<(), Error> {
+    let dir = root.join(relative);
+    let io = |path: &Path, action, cause| Error::Io {
+        path: path.to_path_buf(),
+        action,
+        cause,
+    };
+    for entry in fs::read_dir(&dir).map_err(|cause| io(&dir, "failed to list", cause))? {
+        let entry = entry.map_err(|cause| io(&dir, "failed to list", cause))?;
+        let path = relative.join(entry.file_name());
+        let full = root.join(&path);
+        let kind = entry
+            .file_type()
+            .map_err(|cause| io(&full, "failed to inspect", cause))?;
+        if kind.is_dir() {
+            if entry.file_name() != ".git" {
+                collect(root, &path, files)?;
+            }
+        } else {
+            let contents = fs::read(&full).map_err(|cause| io(&full, "failed to read", cause))?;
+            files.insert(path, contents);
+        }
+    }
+    Ok(())
 }

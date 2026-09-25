@@ -176,6 +176,14 @@ fn an_explicit_holder_is_not_warned_about() {
 }
 
 #[test]
+fn quiet_leaves_out_the_warning_too() {
+    let (_temp_dir, out) = in_a_work_directory(&["demo", "-y", "-q"]);
+
+    assert_ok(&out);
+    assert_eq!(stderr(&out), "");
+}
+
+#[test]
 fn no_warning_when_the_names_agree() {
     let temp_dir = tempfile::tempdir().unwrap();
 
