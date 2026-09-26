@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-09-26
+
 ### Added
 
 - Once the files are written, forge starts a git repository on `main` and
