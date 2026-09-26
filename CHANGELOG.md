@@ -25,6 +25,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `-v` says what each part wrote and committed and whether the commits were
   pushed, and `-q` prints errors only. A push says "Pushing to origin..." first,
   since it can take a while.
+- `--dry-run` makes the project in a scratch directory, says what each part
+  wrote and committed, and removes it, so nothing is written or pushed.
 
 ## [0.0.1] - 2026-09-20
 

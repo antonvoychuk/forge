@@ -12,7 +12,7 @@ use super::Stop;
 use crate::base::{self, Base, Piece, Values};
 use crate::error::Error;
 use crate::generate::{Created, Step, Warning};
-use crate::git::Setup;
+use crate::git::{Remote, Setup};
 use crate::requirements::Requirement;
 use crate::{generate, git, interactive, requirements, system, target};
 use choose::{
@@ -77,6 +77,9 @@ pub(super) struct NewArgs {
     /// Accept every default without prompting.
     #[arg(long, short)]
     yes: bool,
+    /// Say what would be created, in a scratch directory, and write nothing.
+    #[arg(long, conflicts_with_all = ["quiet", "push"])]
+    dry_run: bool,
     /// Say what each part wrote and committed.
     #[arg(long, short, conflicts_with = "quiet")]
     verbose: bool,
@@ -127,6 +130,7 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
     let remote = choose_remote(&args, setup, remote_url)?;
 
     if !args.yes
+        && !args.dry_run
         && !interactive::confirm(&summary(
             &target_dir,
             &pieces,
@@ -150,6 +154,16 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
         values: &values,
     };
     let steps: Vec<&dyn Step> = vec![&base];
+    if args.dry_run {
+        return dry_run(
+            &name,
+            &target_dir,
+            &steps,
+            setup,
+            git_holder.as_deref(),
+            remote.as_ref(),
+        );
+    }
     let mut created = generate::new_project(
         &target_dir,
         &steps,
@@ -171,14 +185,15 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
         for warning in &created.warnings {
             eprintln!("forge: warning: {warning}");
         }
-        print!("{}", said(&created, args.verbose, &name, &target_dir));
+        let closing = format!("Generated {name} at {}", target_dir.display());
+        print!("{}", said(&created, args.verbose, &closing));
     }
     Ok(())
 }
 
 /// What a finished run tells the user: what each part did, if `verbose`, and
-/// where the project is.
-fn said(created: &Created, verbose: bool, name: &str, target_dir: &Path) -> String {
+/// then `closing`.
+fn said(created: &Created, verbose: bool, closing: &str) -> String {
     let mut said = String::new();
     if verbose {
         for done in &created.steps {
@@ -197,8 +212,36 @@ fn said(created: &Created, verbose: bool, name: &str, target_dir: &Path) -> Stri
             said.push_str("pushed to origin\n");
         }
     }
-    said.push_str(&format!("Generated {name} at {}\n", target_dir.display()));
+    said.push_str(&format!("{closing}\n"));
     said
+}
+
+/// Makes the project in a scratch directory, says what it holds, and removes
+/// it, so nothing is written to `target_dir` and nothing is pushed.
+fn dry_run(
+    name: &str,
+    target_dir: &Path,
+    steps: &[&dyn Step],
+    setup: Setup,
+    holder: Option<&str>,
+    remote: Option<&Remote>,
+) -> Result<(), Stop> {
+    let scratch = system::Scratch::create()?;
+    let created = generate::new_project(&scratch.path().join(name), steps, setup, holder, remote)
+        // The scratch directory is gone by the time anyone reads where it was left.
+        .map_err(|error| match error {
+            Error::Incomplete { cause, .. } => *cause,
+            other => other,
+        })?;
+    for warning in &created.warnings {
+        eprintln!("forge: warning: {warning}");
+    }
+    let closing = format!(
+        "Would generate {name} at {}; nothing was written.",
+        target_dir.display()
+    );
+    print!("{}", said(&created, true, &closing));
+    Ok(())
 }
 
 /// The directory to create: `--dir`, or else the one the user picks, starting

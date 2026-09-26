@@ -6,6 +6,7 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 mod base_files;
+mod dry_run;
 mod git;
 mod interactive;
 mod refusals;

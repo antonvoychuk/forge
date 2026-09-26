@@ -1,8 +1,9 @@
 //! What forge asks of the system: git's identity, the date, and running programs.
 
 use std::ffi::OsStr;
+use std::fs;
 use std::io::{self, ErrorKind};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -128,6 +129,48 @@ pub fn capture_with<S: AsRef<OsStr>>(
             command,
             failure: exited(&output),
         })
+    }
+}
+
+/// A scratch directory in the system's temporary directory, removed when it is
+/// dropped.
+pub struct Scratch(PathBuf);
+
+impl Scratch {
+    pub fn create() -> Result<Scratch, Error> {
+        let parent = std::env::temp_dir();
+        let mut path = parent.clone();
+        for attempt in 0..100 {
+            path = parent.join(format!("forge-scratch-{}-{attempt}", std::process::id()));
+            match fs::create_dir(&path) {
+                Ok(()) => return Ok(Scratch(path)),
+                Err(cause) if cause.kind() == ErrorKind::AlreadyExists => {}
+                Err(cause) => {
+                    return Err(Error::Io {
+                        path,
+                        action: "failed to create directory",
+                        cause,
+                    });
+                }
+            }
+        }
+        Err(Error::Io {
+            path,
+            action: "failed to create a scratch directory",
+            cause: io::Error::from(ErrorKind::AlreadyExists),
+        })
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        // Best effort: a leftover scratch directory is harmless, and there is
+        // no one to report it to while unwinding or returning an error.
+        let _ = fs::remove_dir_all(&self.0);
     }
 }
 
