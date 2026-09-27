@@ -11,13 +11,18 @@ use crate::language::{self, Language};
 use crate::{git, interactive, system};
 
 /// A flag settles the description; `-y` alone leaves it out. It has to be
-/// written somewhere, so the question is asked only when the README exists.
-pub(super) fn choose_description(args: &NewArgs, pieces: &[Piece]) -> Result<Option<String>, Stop> {
+/// written somewhere, so the question is asked only when there is a README or a
+/// manifest.
+pub(super) fn choose_description(
+    args: &NewArgs,
+    pieces: &[Piece],
+    has_language: bool,
+) -> Result<Option<String>, Stop> {
     match &args.description {
         Some(text) => {
             base::clean_description(text).map_err(|e| Stop::Failed(format!("--description: {e}")))
         }
-        None if args.yes || !pieces.contains(&Piece::Readme) => Ok(None),
+        None if args.yes || !(pieces.contains(&Piece::Readme) || has_language) => Ok(None),
         None => Ok(interactive::description()?),
     }
 }
@@ -85,6 +90,24 @@ pub(super) fn choose_git(args: &NewArgs) -> Result<Setup, Stop> {
     } else {
         interactive::git()?.ok_or(Stop::Cancelled)?
     })
+}
+
+/// The manifest's repository URL: `--repository`, or else, when the user is
+/// asked, an answer. `None` when there is none, or no manifest to put it in.
+pub(super) fn choose_repository(
+    args: &NewArgs,
+    has_language: bool,
+) -> Result<Option<String>, Stop> {
+    let url = match &args.repository {
+        Some(url) => url.trim().to_string(),
+        None if args.yes || !has_language => return Ok(None),
+        None => match interactive::repository()? {
+            Some(url) => url,
+            None => return Ok(None),
+        },
+    };
+    git::check_url(&url).map_err(|e| Stop::Failed(format!("--repository: {e}")))?;
+    Ok(Some(url))
 }
 
 /// The remote's URL: `--remote`, or else, when the user is asked, an answer.

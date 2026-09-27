@@ -96,3 +96,32 @@ fn the_generated_project_passes_its_own_checks() {
         assert!(out.status.success(), "cargo {args:?}: {}", stderr(&out));
     }
 }
+
+#[test]
+fn the_description_and_the_repository_go_into_the_manifest() {
+    let temp_dir = tempfile::tempdir().unwrap();
+
+    let out = run(
+        temp_dir.path(),
+        &[
+            "demo",
+            "--language",
+            "rust",
+            "--no-readme",
+            "--description",
+            "Counts \"widgets\".",
+            "--repository",
+            "https://example.com/demo.git",
+        ],
+    );
+
+    assert_ok(&out);
+    let manifest = read(&temp_dir.path().join("demo"), "Cargo.toml");
+    assert!(
+        manifest.contains(
+            "\ndescription = \"Counts \\\"widgets\\\".\"\n\
+             license = \"MIT\"\nrepository = \"https://example.com/demo.git\"\n\n[dependencies]"
+        ),
+        "{manifest}"
+    );
+}

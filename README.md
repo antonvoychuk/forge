@@ -48,8 +48,9 @@ another name than the LICENSE holder, forge warns.
 
 `--language rust` adds a Rust project on top, as a second commit
 (`chore: add rust scaffold`): `cargo init` with the version set to 0.0.0, the
-LICENSE named and a lockfile. cargo runs with the `stable` toolchain selected,
-so rustup needs no default one. `--no-language` scaffolds none, without asking.
+LICENSE, description and repository named and a lockfile. cargo runs with the
+`stable` toolchain selected, so rustup needs no default one. `--no-language`
+scaffolds none, without asking.
 
 ## Building
 

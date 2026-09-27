@@ -37,7 +37,7 @@ pub static RUST: Language = Language {
             file: "Cargo.toml",
             change: Change::Replace {
                 find: "\n\n[dependencies]",
-                with: "\n{{LICENSE}}\n[dependencies]",
+                with: "\n{{DESCRIPTION}}{{LICENSE}}{{REPOSITORY}}\n[dependencies]",
             },
         },
         Edit {

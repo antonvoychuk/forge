@@ -200,3 +200,35 @@ fn a_push_says_it_is_under_way_unless_quiet() {
     );
     assert!(stderr(&quiet).is_empty(), "{}", stderr(&quiet));
 }
+
+#[test]
+fn the_remote_and_the_manifest_repository_can_differ() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let origin = bare_origin(temp_dir.path());
+
+    let out = run_with_git(
+        temp_dir.path(),
+        &[
+            "demo",
+            "--language",
+            "rust",
+            "--no-readme",
+            "--remote",
+            &origin,
+            "--repository",
+            "https://example.com/demo.git",
+        ],
+    );
+
+    assert_ok(&out);
+    let project = temp_dir.path().join("demo");
+    assert_eq!(
+        git(&project, &["remote", "get-url", "origin"]).trim(),
+        origin
+    );
+    let manifest = read(&project, "Cargo.toml");
+    assert!(
+        manifest.contains("repository = \"https://example.com/demo.git\""),
+        "{manifest}"
+    );
+}

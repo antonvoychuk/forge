@@ -68,6 +68,8 @@ mod tests {
             language,
             name: "demo",
             license: Some(&base::MIT),
+            description: None,
+            repository: None,
         });
         summary(
             Path::new("/x/demo"),

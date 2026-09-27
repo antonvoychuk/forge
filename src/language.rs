@@ -73,6 +73,10 @@ pub struct Scaffold<'a> {
     /// The license of the LICENSE, for the manifest to name; `None` when the
     /// project has no LICENSE.
     pub license: Option<&'static License>,
+    /// One line about the project, for the manifest.
+    pub description: Option<&'a str>,
+    /// Where the project's repository is, for the manifest.
+    pub repository: Option<&'a str>,
 }
 
 impl Step for Scaffold<'_> {
@@ -97,14 +101,22 @@ impl Step for Scaffold<'_> {
 }
 
 impl Scaffold<'_> {
-    /// The variables the scaffold's text can use: `{{NAME}}`, and `{{LICENSE}}`,
-    /// which is a `license = "..."` line or nothing.
+    /// The variables the scaffold's text can use: `{{NAME}}`, and the manifest
+    /// lines `{{LICENSE}}`, `{{DESCRIPTION}}` and `{{REPOSITORY}}`, each a
+    /// `key = "value"` line or nothing.
     fn vars(&self) -> Vars {
-        let license = match self.license {
-            Some(license) => format!("license = \"{}\"\n", license.id),
+        let line = |key: &str, value: Option<&str>| match value {
+            Some(value) => format!("{key} = {}\n", toml_string(value)),
             None => String::new(),
         };
-        Vars::new().set("NAME", self.name).set("LICENSE", license)
+        Vars::new()
+            .set("NAME", self.name)
+            .set(
+                "LICENSE",
+                line("license", self.license.map(|license| license.id)),
+            )
+            .set("DESCRIPTION", line("description", self.description))
+            .set("REPOSITORY", line("repository", self.repository))
     }
 
     fn run(&self, dir: &Path, program: &Program) -> Result<(), Error> {
@@ -138,6 +150,11 @@ impl Scaffold<'_> {
     }
 }
 
+/// `text` as a TOML string.
+fn toml_string(text: &str) -> String {
+    format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -165,6 +182,11 @@ mod tests {
     };
 
     #[test]
+    fn a_manifest_string_escapes_quotes_and_backslashes() {
+        assert_eq!(toml_string(r#"a "b" \c"#), r#""a \"b\" \\c""#);
+    }
+
+    #[test]
     fn an_edit_that_finds_nothing_to_change_is_an_error_naming_the_file() {
         let temp_dir = tempfile::tempdir().unwrap();
         fs::write(temp_dir.path().join("manifest"), "version = 2\n").unwrap();
@@ -172,6 +194,8 @@ mod tests {
             language: &UNEXPECTED,
             name: "demo",
             license: None,
+            description: None,
+            repository: None,
         };
 
         let error = scaffold.write(temp_dir.path()).unwrap_err();

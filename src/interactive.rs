@@ -195,10 +195,20 @@ fn optional_url(label: &str, instead: &str) -> Result<Option<String>, String> {
     }
 }
 
-/// The URL of the remote the commits go to; `None` when nothing is typed.
+/// The URL of the repository named in the manifest; `None` when nothing is
+/// typed.
+pub fn repository() -> Result<Option<String>, String> {
+    optional_url(
+        "Repository URL, for the manifest (enter to skip)",
+        "pass --repository, or -y to leave it out",
+    )
+}
+
+/// The URL of the remote the commits are pushed to; `None` when nothing is
+/// typed.
 pub fn remote() -> Result<Option<String>, String> {
     optional_url(
-        "Remote URL (enter to skip)",
+        "Remote URL, to push to (enter to skip)",
         "pass --remote, or -y to leave it out",
     )
 }

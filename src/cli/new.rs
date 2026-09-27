@@ -18,7 +18,7 @@ use crate::requirements::Requirement;
 use crate::{generate, git, interactive, requirements, system, target};
 use choose::{
     choose_description, choose_git, choose_holder, choose_language, choose_pieces, choose_remote,
-    choose_remote_url,
+    choose_remote_url, choose_repository,
 };
 use summary::summary;
 
@@ -30,8 +30,8 @@ pub(super) struct NewArgs {
     /// Directory to create instead of ./NAME; it must not exist.
     #[arg(long)]
     dir: Option<PathBuf>,
-    /// One line about the project, for the README.
-    #[arg(long, value_name = "TEXT", conflicts_with = "no_readme")]
+    /// One line about the project, for the README and the manifest.
+    #[arg(long, value_name = "TEXT")]
     description: Option<String>,
     /// License to write.
     #[arg(
@@ -73,6 +73,9 @@ pub(super) struct NewArgs {
     /// Start the repository but don't commit.
     #[arg(long)]
     no_commit: bool,
+    /// The project's repository, for the manifest.
+    #[arg(long, value_name = "URL")]
+    repository: Option<String>,
     /// Add this URL as the remote `origin`, and ask whether to push the
     /// commits to it.
     #[arg(long, value_name = "URL", conflicts_with = "no_git")]
@@ -136,7 +139,8 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
     if let Some(language) = language {
         check_requirements(&target_dir, &language.requires.iter().collect::<Vec<_>>())?;
     }
-    let description = choose_description(&args, &pieces)?;
+    let description = choose_description(&args, &pieces, language.is_some())?;
+    let repository = choose_repository(&args, language.is_some())?;
 
     let setup = choose_git(&args)?;
     if setup != Setup::Nothing {
@@ -148,6 +152,8 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
         language,
         name: &name,
         license: pieces.contains(&Piece::License).then_some(license),
+        description: description.as_deref(),
+        repository: repository.as_deref(),
     });
     let remote = choose_remote(&args, setup, remote_url)?;
 
