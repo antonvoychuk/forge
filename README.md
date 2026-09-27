@@ -47,10 +47,11 @@ Git can use a different identity for a directory. When the commits would carry
 another name than the LICENSE holder, forge warns.
 
 `--language rust` adds a Rust project on top, as a second commit
-(`chore: add rust scaffold`): `cargo init` with the version set to 0.0.0, the
-LICENSE, description and repository named and a lockfile. cargo runs with the
-`stable` toolchain selected, so rustup needs no default one. `--no-language`
-scaffolds none, without asking.
+(`chore: add rust scaffold`): a manifest with a lint policy, the LICENSE,
+description and repository named in it, a lockfile, toolchain and clippy
+settings, and a Building section in the README. cargo runs with the `stable`
+toolchain selected, so rustup needs no default one. `--no-language` scaffolds
+none, without asking.
 
 ## Building
 

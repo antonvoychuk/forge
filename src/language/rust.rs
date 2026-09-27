@@ -1,6 +1,6 @@
 //! The data of the Rust scaffold.
 
-use super::{Change, Edit, Language, Program};
+use super::{Change, Edit, Language, Program, Task};
 use crate::requirements::Requirement;
 
 /// Makes cargo use the stable toolchain, which the project's own
@@ -50,4 +50,39 @@ pub static RUST: Language = Language {
         args: &["generate-lockfile"],
         env: TOOLCHAIN,
     }),
+    files: &[
+        (
+            "clippy.toml",
+            include_str!("../../templates/rust/clippy.toml"),
+        ),
+        (
+            "rust-toolchain.toml",
+            include_str!("../../templates/rust/rust-toolchain.toml"),
+        ),
+    ],
+    additions: &[
+        (
+            "Cargo.toml",
+            include_str!("../../templates/rust/lints.toml"),
+        ),
+        (".gitignore", include_str!("../../templates/rust/gitignore")),
+    ],
+    tasks: &[
+        Task {
+            command: "cargo run",
+            description: "build and run",
+        },
+        Task {
+            command: "cargo test --workspace",
+            description: "run the test suite",
+        },
+        Task {
+            command: "cargo clippy --workspace --all-targets -- -D warnings",
+            description: "lint",
+        },
+        Task {
+            command: "cargo fmt --all -- --check",
+            description: "check formatting",
+        },
+    ],
 };

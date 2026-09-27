@@ -175,7 +175,7 @@ pub fn message(steps: &[&dyn Step]) -> String {
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     let body: Vec<String> = steps
         .iter()
-        .map(|step| format!("{}\n", step.summary()))
+        .map(|step| text::wrap(&step.summary(), "", "", 72))
         .collect();
     format!(
         "chore: add {}\n\n{}",
@@ -239,6 +239,18 @@ mod tests {
             message(&[&a, &b, &c]),
             "chore: add base files, second part and third part\n\n\
              README.md and LICENSE.\n\nIts summary.\n\nAnother summary.\n"
+        );
+    }
+
+    #[test]
+    fn a_long_summary_is_wrapped_for_a_commit_body() {
+        let long = part("x", &"word ".repeat(40));
+
+        let text = message(&[&long]);
+
+        assert!(
+            text.lines().all(|line| line.chars().count() <= 72),
+            "{text}"
         );
     }
 }

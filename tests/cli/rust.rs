@@ -2,13 +2,15 @@
 
 use super::*;
 
-const RUST_FILES: [&str; 7] = [
+const RUST_FILES: [&str; 9] = [
     ".gitignore",
     "CHANGELOG.md",
     "Cargo.lock",
     "Cargo.toml",
     "LICENSE",
     "README.md",
+    "clippy.toml",
+    "rust-toolchain.toml",
     "src",
 ];
 
@@ -26,6 +28,8 @@ fn a_rust_scaffold_comes_on_top_of_the_base_files() {
         "name = \"demo\"\n",
         "\nversion = \"0.0.0\"\n",
         "\nlicense = \"MIT\"\n\n[dependencies]",
+        "\n[lints.rust]\nunsafe_code = \"forbid\"\n",
+        "\n[lints.clippy]\nunwrap_used = \"warn\"\n",
     ] {
         assert!(
             manifest.contains(expected),
@@ -34,6 +38,25 @@ fn a_rust_scaffold_comes_on_top_of_the_base_files() {
     }
     assert!(read(&project, "src/main.rs").starts_with("//! The demo binary.\n\n"));
     assert!(read(&project, "Cargo.lock").contains("name = \"demo\""));
+}
+
+#[test]
+fn the_readme_and_gitignore_gain_the_languages_parts() {
+    let temp_dir = tempfile::tempdir().unwrap();
+
+    let out = run(temp_dir.path(), &["demo", "--language", "rust"]);
+
+    assert_ok(&out);
+    let project = temp_dir.path().join("demo");
+    assert_eq!(
+        read(&project, "README.md"),
+        "# demo\n\n## Building\n\n```sh\ncargo run # build and run\n\
+         cargo test --workspace # run the test suite\n\
+         cargo clippy --workspace --all-targets -- -D warnings # lint\n\
+         cargo fmt --all -- --check # check formatting\n```\n\n\
+         ## License\n\nMIT. See [LICENSE](LICENSE).\n"
+    );
+    assert!(read(&project, ".gitignore").ends_with("\n\n# Rust\n/target/\nrustc-ice-*.txt\n"));
 }
 
 #[test]
@@ -52,6 +75,30 @@ fn without_a_license_the_manifest_names_none() {
 }
 
 #[test]
+fn without_a_readme_or_gitignore_only_the_ignore_lines_are_still_written() {
+    let temp_dir = tempfile::tempdir().unwrap();
+
+    let out = run(
+        temp_dir.path(),
+        &[
+            "demo",
+            "--language",
+            "rust",
+            "--no-readme",
+            "--no-gitignore",
+        ],
+    );
+
+    assert_ok(&out);
+    let project = temp_dir.path().join("demo");
+    assert!(!project.join("README.md").exists());
+    assert_eq!(
+        read(&project, ".gitignore"),
+        "# Rust\n/target/\nrustc-ice-*.txt\n"
+    );
+}
+
+#[test]
 fn the_scaffold_is_its_own_commit_after_the_base_files() {
     let temp_dir = tempfile::tempdir().unwrap();
 
@@ -65,7 +112,8 @@ fn the_scaffold_is_its_own_commit_after_the_base_files() {
     );
     assert_eq!(
         git(&project, &["show", "--name-only", "--format=", "HEAD"]),
-        "Cargo.lock\nCargo.toml\nsrc/main.rs\n"
+        ".gitignore\nCargo.lock\nCargo.toml\nREADME.md\nclippy.toml\n\
+         rust-toolchain.toml\nsrc/main.rs\n"
     );
     assert_eq!(git(&project, &["status", "--porcelain"]), "");
 }
@@ -95,6 +143,25 @@ fn the_generated_project_passes_its_own_checks() {
             .unwrap_or_else(|e| panic!("failed to run cargo: {e}"));
         assert!(out.status.success(), "cargo {args:?}: {}", stderr(&out));
     }
+}
+
+#[test]
+fn without_a_license_the_building_section_goes_at_the_end_of_the_readme() {
+    let temp_dir = tempfile::tempdir().unwrap();
+
+    let out = run(
+        temp_dir.path(),
+        &["demo", "--language", "rust", "--no-license"],
+    );
+
+    assert_ok(&out);
+    assert_eq!(
+        read(&temp_dir.path().join("demo"), "README.md"),
+        "# demo\n\n## Building\n\n```sh\ncargo run # build and run\n\
+         cargo test --workspace # run the test suite\n\
+         cargo clippy --workspace --all-targets -- -D warnings # lint\n\
+         cargo fmt --all -- --check # check formatting\n```\n"
+    );
 }
 
 #[test]

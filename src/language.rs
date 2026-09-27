@@ -4,13 +4,19 @@ mod rust;
 
 use std::path::Path;
 
-use crate::base::License;
+use crate::base::{License, Piece};
 use crate::error::{Error, Failure};
 use crate::files;
 use crate::generate::Step;
 use crate::render::{self, Vars};
 use crate::requirements::Requirement;
 use crate::system;
+
+/// A command users run in a project, and what it does.
+pub struct Task {
+    pub command: &'static str,
+    pub description: &'static str,
+}
 
 /// A program to run in the project. Its arguments can hold `{{NAME}}` variables.
 pub struct Program {
@@ -52,6 +58,15 @@ pub struct Language {
     pub edits: &'static [Edit],
     /// Runs after the edits, to write files derived from them.
     pub finish: Option<Program>,
+    /// More files, written last: their path, and a template that can hold
+    /// `{{NAME}}` variables.
+    pub files: &'static [(&'static str, &'static str)],
+    /// Text added to the end of files that exist by then, including those the
+    /// init tool made: their path, and a template that can hold `{{NAME}}`
+    /// variables.
+    pub additions: &'static [(&'static str, &'static str)],
+    /// Commands for the README's Building section.
+    pub tasks: &'static [Task],
 }
 
 static ALL: &[&Language] = &[&rust::RUST];
@@ -96,7 +111,14 @@ impl Step for Scaffold<'_> {
         if let Some(finish) = &self.language.finish {
             self.run(dir, finish)?;
         }
-        Ok(())
+        let vars = self.vars();
+        for (path, template) in self.language.files {
+            render::write_template(dir, Path::new(path), template, &vars)?;
+        }
+        for (path, template) in self.language.additions {
+            render::append_template(dir, Path::new(path), template, &vars)?;
+        }
+        add_building_section(dir, self.language)
     }
 }
 
@@ -150,6 +172,25 @@ impl Scaffold<'_> {
     }
 }
 
+/// Puts a Building section before the License section of the README, or at its
+/// end without one, if the project has a README.
+fn add_building_section(dir: &Path, language: &Language) -> Result<(), Error> {
+    let path = dir.join(Piece::Readme.file());
+    let Some(readme) = files::read_if_exists(&path)? else {
+        return Ok(());
+    };
+    let mut section = String::from("## Building\n\n```sh\n");
+    for task in language.tasks {
+        section.push_str(&format!("{} # {}\n", task.command, task.description));
+    }
+    section.push_str("```\n");
+    let updated = match readme.find("## License") {
+        Some(at) => format!("{}{section}\n{}", &readme[..at], &readme[at..]),
+        None => format!("{readme}\n{section}"),
+    };
+    files::write(&path, &updated)
+}
+
 /// `text` as a TOML string.
 fn toml_string(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
@@ -179,6 +220,9 @@ mod tests {
             },
         }],
         finish: None,
+        files: &[],
+        additions: &[],
+        tasks: &[],
     };
 
     #[test]

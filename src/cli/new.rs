@@ -53,7 +53,7 @@ pub(super) struct NewArgs {
     /// Skip the CHANGELOG.
     #[arg(long)]
     no_changelog: bool,
-    /// Skip the .gitignore.
+    /// Skip the editor, OS and .env lines of the .gitignore.
     #[arg(long)]
     no_gitignore: bool,
     /// Language to scaffold on top of the base files.
