@@ -79,6 +79,16 @@ pub(super) fn choose_language(args: &NewArgs) -> Result<Option<&'static Language
     }
 }
 
+pub(super) fn choose_ci(args: &NewArgs) -> Result<bool, Stop> {
+    if args.no_ci {
+        Ok(false)
+    } else if args.yes {
+        Ok(true)
+    } else {
+        interactive::ci()?.ok_or(Stop::Cancelled)
+    }
+}
+
 /// A flag settles the git setup; `-y` alone starts a repository and commits.
 pub(super) fn choose_git(args: &NewArgs) -> Result<Setup, Stop> {
     Ok(if args.no_git {

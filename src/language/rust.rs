@@ -71,18 +71,23 @@ pub static RUST: Language = Language {
         Task {
             command: "cargo run",
             description: "build and run",
+            ci: false,
         },
         Task {
             command: "cargo test --workspace",
             description: "run the test suite",
+            ci: true,
         },
         Task {
             command: "cargo clippy --workspace --all-targets -- -D warnings",
             description: "lint",
+            ci: true,
         },
         Task {
             command: "cargo fmt --all -- --check",
             description: "check formatting",
+            ci: true,
         },
     ],
+    ci_setup: &["rustup toolchain install", "cargo fetch --locked"],
 };

@@ -17,8 +17,8 @@ use crate::language::{self, Scaffold};
 use crate::requirements::Requirement;
 use crate::{generate, git, interactive, requirements, system, target};
 use choose::{
-    choose_description, choose_git, choose_holder, choose_language, choose_pieces, choose_remote,
-    choose_remote_url, choose_repository,
+    choose_ci, choose_description, choose_git, choose_holder, choose_language, choose_pieces,
+    choose_remote, choose_remote_url, choose_repository,
 };
 use summary::summary;
 
@@ -67,6 +67,9 @@ pub(super) struct NewArgs {
     /// Scaffold no language.
     #[arg(long)]
     no_language: bool,
+    /// Skip the language's CI workflow.
+    #[arg(long)]
+    no_ci: bool,
     /// Skip git entirely: no repository, no commit.
     #[arg(long)]
     no_git: bool,
@@ -136,6 +139,10 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
         None => &base::MIT,
     };
     let language = choose_language(&args)?;
+    let ci = match language {
+        Some(_) => choose_ci(&args)?,
+        None => false,
+    };
     if let Some(language) = language {
         check_requirements(&target_dir, &language.requires.iter().collect::<Vec<_>>())?;
     }
@@ -154,6 +161,7 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
         license: pieces.contains(&Piece::License).then_some(license),
         description: description.as_deref(),
         repository: repository.as_deref(),
+        ci,
     });
     let remote = choose_remote(&args, setup, remote_url)?;
 

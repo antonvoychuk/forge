@@ -11,11 +11,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `--language rust` adds a Rust project as a second commit
   (`chore: add rust scaffold`): `Cargo.toml` with a lint policy and, when there
   are any, the LICENSE, description and repository, `Cargo.lock`,
-  `rust-toolchain.toml`, `clippy.toml`, a Building section in the README and the
-  build output in `.gitignore` (`--no-gitignore` does not skip it).
+  `rust-toolchain.toml`, `clippy.toml`, a Building section in the README, the
+  build output in `.gitignore` (`--no-gitignore` does not skip it) and a GitHub
+  Actions workflow that runs the same checks. `--no-ci` skips the workflow and
   `--no-language` skips the language. It is made with `cargo init`, run with the
   `stable` toolchain selected so rustup needs no default one, and forge checks
-  that cargo runs before anything is written.
+  before anything is written that cargo runs.
 
 ## [0.0.2] - 2026-09-26
 

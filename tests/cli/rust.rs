@@ -2,7 +2,8 @@
 
 use super::*;
 
-const RUST_FILES: [&str; 9] = [
+const RUST_FILES: [&str; 10] = [
+    ".github",
     ".gitignore",
     "CHANGELOG.md",
     "Cargo.lock",
@@ -60,6 +61,36 @@ fn the_readme_and_gitignore_gain_the_languages_parts() {
 }
 
 #[test]
+fn the_workflow_runs_the_checks_but_not_the_run_command() {
+    let temp_dir = tempfile::tempdir().unwrap();
+
+    let out = run(temp_dir.path(), &["demo", "--language", "rust"]);
+
+    assert_ok(&out);
+    let workflow = read(&temp_dir.path().join("demo"), ".github/workflows/ci.yml");
+    for step in [
+        "- run: rustup toolchain install\n",
+        "- run: cargo fetch --locked\n",
+        "- run: cargo test --workspace\n",
+        "- run: cargo clippy --workspace --all-targets -- -D warnings\n",
+        "- run: cargo fmt --all -- --check\n",
+    ] {
+        assert!(workflow.contains(step), "{step:?} missing from {workflow}");
+    }
+    assert!(!workflow.contains("cargo run"), "{workflow}");
+}
+
+#[test]
+fn no_ci_leaves_the_workflow_out() {
+    let temp_dir = tempfile::tempdir().unwrap();
+
+    let out = run(temp_dir.path(), &["demo", "--language", "rust", "--no-ci"]);
+
+    assert_ok(&out);
+    assert!(!temp_dir.path().join("demo/.github").exists());
+}
+
+#[test]
 fn without_a_license_the_manifest_names_none() {
     let temp_dir = tempfile::tempdir().unwrap();
 
@@ -112,8 +143,8 @@ fn the_scaffold_is_its_own_commit_after_the_base_files() {
     );
     assert_eq!(
         git(&project, &["show", "--name-only", "--format=", "HEAD"]),
-        ".gitignore\nCargo.lock\nCargo.toml\nREADME.md\nclippy.toml\n\
-         rust-toolchain.toml\nsrc/main.rs\n"
+        ".github/workflows/ci.yml\n.gitignore\nCargo.lock\nCargo.toml\nREADME.md\n\
+         clippy.toml\nrust-toolchain.toml\nsrc/main.rs\n"
     );
     assert_eq!(git(&project, &["status", "--porcelain"]), "");
 }

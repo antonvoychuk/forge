@@ -16,6 +16,8 @@ use crate::system;
 pub struct Task {
     pub command: &'static str,
     pub description: &'static str,
+    /// Whether the CI workflow runs it.
+    pub ci: bool,
 }
 
 /// A program to run in the project. Its arguments can hold `{{NAME}}` variables.
@@ -65,8 +67,12 @@ pub struct Language {
     /// init tool made: their path, and a template that can hold `{{NAME}}`
     /// variables.
     pub additions: &'static [(&'static str, &'static str)],
-    /// Commands for the README's Building section.
+    /// Commands for the README's Building section; those marked `ci` also run
+    /// in the CI workflow.
     pub tasks: &'static [Task],
+    /// Commands the CI workflow runs first, to set up the toolchain and the
+    /// dependencies.
+    pub ci_setup: &'static [&'static str],
 }
 
 static ALL: &[&Language] = &[&rust::RUST];
@@ -81,6 +87,8 @@ pub fn find(id: &str) -> Option<&'static Language> {
     ALL.iter().copied().find(|language| language.id == id)
 }
 
+const CI_WORKFLOW: &str = ".github/workflows/ci.yml";
+
 /// A language's scaffold, written on top of the base files.
 pub struct Scaffold<'a> {
     pub language: &'a Language,
@@ -92,6 +100,8 @@ pub struct Scaffold<'a> {
     pub description: Option<&'a str>,
     /// Where the project's repository is, for the manifest.
     pub repository: Option<&'a str>,
+    /// Whether to write the CI workflow.
+    pub ci: bool,
 }
 
 impl Step for Scaffold<'_> {
@@ -118,6 +128,9 @@ impl Step for Scaffold<'_> {
         for (path, template) in self.language.additions {
             render::append_template(dir, Path::new(path), template, &vars)?;
         }
+        if self.ci {
+            self.write_workflow(dir)?;
+        }
         add_building_section(dir, self.language)
     }
 }
@@ -139,6 +152,23 @@ impl Scaffold<'_> {
             )
             .set("DESCRIPTION", line("description", self.description))
             .set("REPOSITORY", line("repository", self.repository))
+    }
+
+    /// The workflow runs the setup commands and then the tasks marked `ci`.
+    fn write_workflow(&self, dir: &Path) -> Result<(), Error> {
+        let commands = self.language.ci_setup.iter().copied().chain(
+            self.language
+                .tasks
+                .iter()
+                .filter(|task| task.ci)
+                .map(|task| task.command),
+        );
+        let steps: String = commands
+            .map(|command| format!("      - run: {command}\n"))
+            .collect();
+        let vars = Vars::new().set("STEPS", steps);
+        let template = include_str!("../templates/ci.yml");
+        render::write_template(dir, Path::new(CI_WORKFLOW), template, &vars)
     }
 
     fn run(&self, dir: &Path, program: &Program) -> Result<(), Error> {
@@ -223,6 +253,7 @@ mod tests {
         files: &[],
         additions: &[],
         tasks: &[],
+        ci_setup: &[],
     };
 
     #[test]
@@ -240,6 +271,7 @@ mod tests {
             license: None,
             description: None,
             repository: None,
+            ci: false,
         };
 
         let error = scaffold.write(temp_dir.path()).unwrap_err();

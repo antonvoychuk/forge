@@ -236,6 +236,12 @@ pub fn language() -> Result<Option<Option<&'static Language>>, String> {
     Ok(chosen.map(|index| index.checked_sub(1).map(|at| language::all()[at])))
 }
 
+/// Whether the language gets a CI workflow.
+pub fn ci() -> Result<Option<bool>, String> {
+    require_terminal("pass -y for a CI workflow, or --no-ci to skip it")?;
+    yes_or_no("Add a CI workflow?")
+}
+
 /// Whether to start a repository and, if so, whether to commit.
 pub fn git() -> Result<Option<Setup>, String> {
     require_terminal(

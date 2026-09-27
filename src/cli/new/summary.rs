@@ -22,7 +22,11 @@ pub(super) fn summary(
         })
         .collect();
     let language = match scaffold {
-        Some(scaffold) => format!(" It will add a {} scaffold.", scaffold.language.name),
+        Some(scaffold) => format!(
+            " It will add a {} scaffold {} a CI workflow.",
+            scaffold.language.name,
+            if scaffold.ci { "with" } else { "without" }
+        ),
         None => String::new(),
     };
     let parts = usize::from(!files.is_empty()) + usize::from(scaffold.is_some());
@@ -62,14 +66,20 @@ mod tests {
     use super::*;
     use crate::{base, language};
 
-    fn summary_of(pieces: &[Piece], rust: bool, setup: Setup, remote: Option<&Remote>) -> String {
+    fn summary_of(
+        pieces: &[Piece],
+        rust: Option<bool>,
+        setup: Setup,
+        remote: Option<&Remote>,
+    ) -> String {
         let language = language::find("rust").unwrap();
-        let scaffold = rust.then_some(Scaffold {
+        let scaffold = rust.map(|ci| Scaffold {
             language,
             name: "demo",
             license: Some(&base::MIT),
             description: None,
             repository: None,
+            ci,
         });
         summary(
             Path::new("/x/demo"),
@@ -82,18 +92,26 @@ mod tests {
     }
 
     #[test]
-    fn the_summary_names_the_language() {
-        let text = summary_of(&Piece::ALL, true, Setup::Nothing, None);
+    fn the_summary_names_the_language_and_whether_it_gets_a_workflow() {
+        let with = summary_of(&Piece::ALL, Some(true), Setup::Nothing, None);
+        let without = summary_of(&Piece::ALL, Some(false), Setup::Nothing, None);
 
-        assert!(text.contains("It will add a Rust scaffold."), "{text}");
+        assert!(
+            with.contains("It will add a Rust scaffold with a CI workflow."),
+            "{with}"
+        );
+        assert!(
+            without.contains("a Rust scaffold without a CI workflow."),
+            "{without}"
+        );
     }
 
     #[test]
     fn the_summary_says_how_the_commits_are_made() {
-        let base_only = summary_of(&Piece::ALL, false, Setup::Commit, None);
-        let both = summary_of(&Piece::ALL, true, Setup::Commit, None);
-        let language_only = summary_of(&[], true, Setup::Commit, None);
-        let nothing = summary_of(&[], false, Setup::Commit, None);
+        let base_only = summary_of(&Piece::ALL, None, Setup::Commit, None);
+        let both = summary_of(&Piece::ALL, Some(true), Setup::Commit, None);
+        let language_only = summary_of(&[], Some(true), Setup::Commit, None);
+        let nothing = summary_of(&[], None, Setup::Commit, None);
 
         assert!(
             base_only.ends_with("start a git repository and commit the files."),
@@ -119,8 +137,8 @@ mod tests {
         };
         let keep = Remote { url, push: false };
 
-        let pushed = summary_of(&Piece::ALL, false, Setup::Commit, Some(&push));
-        let kept = summary_of(&Piece::ALL, false, Setup::Commit, Some(&keep));
+        let pushed = summary_of(&Piece::ALL, None, Setup::Commit, Some(&push));
+        let kept = summary_of(&Piece::ALL, None, Setup::Commit, Some(&keep));
 
         assert!(
             pushed.ends_with("add the remote origin (https://example.com/a.git) and push to it."),
@@ -139,7 +157,7 @@ mod tests {
             push: true,
         };
 
-        let said = summary_of(&Piece::ALL, false, Setup::Commit, Some(&remote));
+        let said = summary_of(&Piece::ALL, None, Setup::Commit, Some(&remote));
 
         assert!(!said.contains("secret"), "{said}");
         assert!(said.contains("(https://example.com/a.git)"), "{said}");
@@ -148,11 +166,11 @@ mod tests {
     #[test]
     fn the_summary_of_nothing_is_an_empty_directory() {
         assert_eq!(
-            summary_of(&[], false, Setup::Nothing, None),
+            summary_of(&[], None, Setup::Nothing, None),
             "Will create an empty directory /x/demo."
         );
         assert!(
-            summary_of(&[], true, Setup::Nothing, None)
+            summary_of(&[], Some(true), Setup::Nothing, None)
                 .starts_with("Will create /x/demo. It will add")
         );
     }
