@@ -103,7 +103,14 @@ fn without_a_terminal_the_git_prompt_names_the_flags_that_answer() {
 
     let out = finish(&mut interactive(
         temp_dir.path(),
-        &["demo", "--dir", "demo", "--no-license", "--no-readme"],
+        &[
+            "demo",
+            "--dir",
+            "demo",
+            "--no-license",
+            "--no-readme",
+            "--no-language",
+        ],
     ));
 
     assert_fails(&out, "--no-git");

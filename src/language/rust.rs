@@ -1,0 +1,53 @@
+//! The data of the Rust scaffold.
+
+use super::{Change, Edit, Language, Program};
+use crate::requirements::Requirement;
+
+/// Makes cargo use the stable toolchain, which the project's own
+/// `rust-toolchain.toml` selects once it exists, even where rustup has no
+/// default.
+const TOOLCHAIN: &[(&str, &str)] = &[("RUSTUP_TOOLCHAIN", "stable")];
+
+/// Rust, scaffolded with `cargo init`.
+pub static RUST: Language = Language {
+    id: "rust",
+    name: "Rust",
+    what: "Cargo project",
+    requires: &[Requirement {
+        program: "cargo",
+        min: None,
+        needed_for: "to create the Rust project",
+        skip: "--no-language",
+        env: TOOLCHAIN,
+    }],
+    init: Program {
+        program: "cargo",
+        args: &["init", "--bin", "--vcs", "none", "--name", "{{NAME}}"],
+        env: TOOLCHAIN,
+    },
+    edits: &[
+        Edit {
+            file: "Cargo.toml",
+            change: Change::Replace {
+                find: "version = \"0.1.0\"",
+                with: "version = \"0.0.0\"",
+            },
+        },
+        Edit {
+            file: "Cargo.toml",
+            change: Change::Replace {
+                find: "\n\n[dependencies]",
+                with: "\n{{LICENSE}}\n[dependencies]",
+            },
+        },
+        Edit {
+            file: "src/main.rs",
+            change: Change::Prepend("//! The {{NAME}} binary.\n\n"),
+        },
+    ],
+    finish: Some(Program {
+        program: "cargo",
+        args: &["generate-lockfile"],
+        env: TOOLCHAIN,
+    }),
+};

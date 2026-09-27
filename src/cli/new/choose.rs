@@ -7,6 +7,7 @@ use crate::base::{self, Piece};
 use crate::cli::Stop;
 use crate::error::plain;
 use crate::git::{Remote, Setup};
+use crate::language::{self, Language};
 use crate::{git, interactive, system};
 
 /// A flag settles the description; `-y` alone leaves it out. It has to be
@@ -59,6 +60,17 @@ pub(super) fn choose_holder(args: &NewArgs) -> Result<(String, bool), Stop> {
             let from_git = suggestion.as_deref() == Some(holder.as_str());
             Ok((holder, from_git))
         }
+    }
+}
+
+/// A flag settles the language question; `-y` alone means no language.
+pub(super) fn choose_language(args: &NewArgs) -> Result<Option<&'static Language>, Stop> {
+    match &args.language {
+        Some(id) => language::find(id)
+            .map(Some)
+            .ok_or_else(|| Stop::Failed(format!("unknown language {id:?}"))),
+        None if args.no_language || args.yes => Ok(None),
+        None => interactive::language()?.ok_or(Stop::Cancelled),
     }
 }
 

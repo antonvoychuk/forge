@@ -16,6 +16,8 @@ pub struct Requirement {
     pub needed_for: &'static str,
     /// The flag that avoids the need.
     pub skip: &'static str,
+    /// Variables the program runs with.
+    pub env: &'static [(&'static str, &'static str)],
 }
 
 /// Checks each requirement by running `program --version` in `dir`, where the
@@ -38,6 +40,7 @@ impl Requirement {
     fn unmet(&self, dir: &Path) -> Option<Unmet> {
         let output = match Command::new(self.program)
             .arg("--version")
+            .envs(self.env.iter().copied())
             .current_dir(dir)
             .output()
         {
@@ -112,6 +115,7 @@ mod tests {
             min: Some(min),
             needed_for: "for a test",
             skip: "--skip",
+            env: &[],
         };
         (bin_dir, requirement)
     }

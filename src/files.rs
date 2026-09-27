@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use crate::error::Error;
@@ -33,6 +33,15 @@ pub fn write_in(dir: &Path, relative: &Path, text: &str) -> Result<(), Error> {
         create_dir(parent)?;
     }
     write(&path, text)
+}
+
+/// The text of the file at `path`, which has to exist.
+pub fn read(path: &Path) -> Result<String, Error> {
+    read_if_exists(path)?.ok_or_else(|| Error::Io {
+        path: path.to_path_buf(),
+        action: "failed to read",
+        cause: io::Error::from(ErrorKind::NotFound),
+    })
 }
 
 /// The text of the file at `path`, or `None` if there is none.

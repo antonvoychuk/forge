@@ -132,6 +132,17 @@ pub fn capture_with<S: AsRef<OsStr>>(
     }
 }
 
+/// Like `capture`, for a command whose output isn't wanted, run with the
+/// variables in `set` added to the environment.
+pub fn run<S: AsRef<OsStr>>(
+    dir: &Path,
+    program: &str,
+    args: &[S],
+    set: &[(&str, &str)],
+) -> Result<(), Error> {
+    capture_with(dir, program, args, set, &[]).map(|_| ())
+}
+
 /// A scratch directory in the system's temporary directory, removed when it is
 /// dropped.
 pub struct Scratch(PathBuf);

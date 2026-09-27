@@ -16,6 +16,7 @@ cargo install --git https://github.com/antonvoychuk/forge --locked
 forge new                            # prompts for everything
 forge new my-project                 # prompts for the rest
 forge new my-project -y              # no prompts, every default
+forge new my-project --language rust
 forge new my-project --dir ../elsewhere --no-changelog
 ```
 
@@ -44,6 +45,11 @@ anything. A push says "Pushing to origin..." first, since it can take a while.
 
 Git can use a different identity for a directory. When the commits would carry
 another name than the LICENSE holder, forge warns.
+
+`--language rust` adds a Rust project on top, as a second commit
+(`chore: add rust scaffold`): `cargo init` with the version set to 0.0.0, the
+LICENSE named and a lockfile. cargo runs with the `stable` toolchain selected,
+so rustup needs no default one. `--no-language` scaffolds none, without asking.
 
 ## Building
 

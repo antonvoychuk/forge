@@ -13,10 +13,12 @@ use crate::base::{self, Base, Piece, Values};
 use crate::error::Error;
 use crate::generate::{Created, Step, Warning};
 use crate::git::{Remote, Setup};
+use crate::language::{self, Scaffold};
 use crate::requirements::Requirement;
 use crate::{generate, git, interactive, requirements, system, target};
 use choose::{
-    choose_description, choose_git, choose_holder, choose_pieces, choose_remote, choose_remote_url,
+    choose_description, choose_git, choose_holder, choose_language, choose_pieces, choose_remote,
+    choose_remote_url,
 };
 use summary::summary;
 
@@ -54,6 +56,17 @@ pub(super) struct NewArgs {
     /// Skip the .gitignore.
     #[arg(long)]
     no_gitignore: bool,
+    /// Language to scaffold on top of the base files.
+    #[arg(
+        long,
+        value_name = "LANGUAGE",
+        value_parser = PossibleValuesParser::new(language::all().iter().map(|language| language.id)),
+        conflicts_with = "no_language"
+    )]
+    language: Option<String>,
+    /// Scaffold no language.
+    #[arg(long)]
+    no_language: bool,
     /// Skip git entirely: no repository, no commit.
     #[arg(long)]
     no_git: bool,
@@ -119,6 +132,10 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
         Some(id) => base::find_license(id).ok_or_else(|| format!("unknown license {id:?}"))?,
         None => &base::MIT,
     };
+    let language = choose_language(&args)?;
+    if let Some(language) = language {
+        check_requirements(&target_dir, &language.requires.iter().collect::<Vec<_>>())?;
+    }
     let description = choose_description(&args, &pieces)?;
 
     let setup = choose_git(&args)?;
@@ -127,18 +144,22 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
     }
 
     let remote_url = choose_remote_url(&args, setup)?;
+    let scaffold = language.map(|language| Scaffold {
+        language,
+        name: &name,
+        license: pieces.contains(&Piece::License).then_some(license),
+    });
     let remote = choose_remote(&args, setup, remote_url)?;
 
-    if !args.yes
-        && !args.dry_run
-        && !interactive::confirm(&summary(
-            &target_dir,
-            &pieces,
-            &holder,
-            setup,
-            remote.as_ref(),
-        ))?
-    {
+    let asked = summary(
+        &target_dir,
+        &pieces,
+        &holder,
+        scaffold.as_ref(),
+        setup,
+        remote.as_ref(),
+    );
+    if !args.yes && !args.dry_run && !interactive::confirm(&asked)? {
         return Err(Stop::Cancelled);
     }
     let git_holder = from_git.then(|| holder.clone());
@@ -147,13 +168,16 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
         holder,
         year,
         license,
-        description,
+        description: description.clone(),
     };
     let base = Base {
         pieces: &pieces,
         values: &values,
     };
-    let steps: Vec<&dyn Step> = vec![&base];
+    let mut steps: Vec<&dyn Step> = vec![&base];
+    if let Some(scaffold) = &scaffold {
+        steps.push(scaffold);
+    }
     if args.dry_run {
         return dry_run(
             &name,

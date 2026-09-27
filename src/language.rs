@@ -1,0 +1,185 @@
+//! Languages forge can scaffold on top of the base files.
+
+mod rust;
+
+use std::path::Path;
+
+use crate::base::License;
+use crate::error::{Error, Failure};
+use crate::files;
+use crate::generate::Step;
+use crate::render::{self, Vars};
+use crate::requirements::Requirement;
+use crate::system;
+
+/// A program to run in the project. Its arguments can hold `{{NAME}}` variables.
+pub struct Program {
+    pub program: &'static str,
+    pub args: &'static [&'static str],
+    /// Variables the program runs with.
+    pub env: &'static [(&'static str, &'static str)],
+}
+
+/// A change to a file that `Language::init` created. The text it adds can hold
+/// `{{NAME}}` variables.
+pub struct Edit {
+    pub file: &'static str,
+    pub change: Change,
+}
+
+/// How an `Edit` changes a file.
+pub enum Change {
+    Prepend(&'static str),
+    /// Replaces the first `find`, which has to be there.
+    Replace {
+        find: &'static str,
+        with: &'static str,
+    },
+}
+
+/// A language forge can scaffold, described by data.
+pub struct Language {
+    /// The `--language` value; also names the scaffold's commit.
+    pub id: &'static str,
+    /// How the interactive list shows it.
+    pub name: &'static str,
+    /// What the scaffold creates, for its commit message: "Cargo project".
+    pub what: &'static str,
+    /// What the scaffold needs installed, checked before anything is written.
+    pub requires: &'static [Requirement],
+    /// The tool that creates the project's initial files; it runs first.
+    pub init: Program,
+    pub edits: &'static [Edit],
+    /// Runs after the edits, to write files derived from them.
+    pub finish: Option<Program>,
+}
+
+static ALL: &[&Language] = &[&rust::RUST];
+
+/// Every language forge can scaffold.
+pub fn all() -> &'static [&'static Language] {
+    ALL
+}
+
+/// The language with this `--language` id.
+pub fn find(id: &str) -> Option<&'static Language> {
+    ALL.iter().copied().find(|language| language.id == id)
+}
+
+/// A language's scaffold, written on top of the base files.
+pub struct Scaffold<'a> {
+    pub language: &'a Language,
+    pub name: &'a str,
+    /// The license of the LICENSE, for the manifest to name; `None` when the
+    /// project has no LICENSE.
+    pub license: Option<&'static License>,
+}
+
+impl Step for Scaffold<'_> {
+    fn name(&self) -> String {
+        format!("{} scaffold", self.language.id)
+    }
+
+    fn summary(&self) -> String {
+        format!("A {} ready to build, lint and test.", self.language.what)
+    }
+
+    fn write(&self, dir: &Path) -> Result<(), Error> {
+        self.run(dir, &self.language.init)?;
+        for edit in self.language.edits {
+            self.edit(dir, edit)?;
+        }
+        if let Some(finish) = &self.language.finish {
+            self.run(dir, finish)?;
+        }
+        Ok(())
+    }
+}
+
+impl Scaffold<'_> {
+    /// The variables the scaffold's text can use: `{{NAME}}`, and `{{LICENSE}}`,
+    /// which is a `license = "..."` line or nothing.
+    fn vars(&self) -> Vars {
+        let license = match self.license {
+            Some(license) => format!("license = \"{}\"\n", license.id),
+            None => String::new(),
+        };
+        Vars::new().set("NAME", self.name).set("LICENSE", license)
+    }
+
+    fn run(&self, dir: &Path, program: &Program) -> Result<(), Error> {
+        let vars = self.vars();
+        let args = program
+            .args
+            .iter()
+            .map(|arg| render::substitute(Path::new(program.program), arg, &vars))
+            .collect::<Result<Vec<String>, Error>>()?;
+        system::run(dir, program.program, &args, program.env)
+    }
+
+    fn edit(&self, dir: &Path, edit: &Edit) -> Result<(), Error> {
+        let path = dir.join(edit.file);
+        let text = files::read(&path)?;
+        let vars = self.vars();
+        let fill = |added: &str| render::substitute(Path::new(edit.file), added, &vars);
+        let edited = match &edit.change {
+            Change::Prepend(added) => format!("{}{text}", fill(added)?),
+            Change::Replace { find, with } => {
+                if !text.contains(find) {
+                    return Err(Error::Command {
+                        command: format!("{} init", self.language.init.program),
+                        failure: Failure::Unreadable(format!("{} has no {find:?}", edit.file)),
+                    });
+                }
+                text.replacen(find, &fill(with)?, 1)
+            }
+        };
+        files::write(&path, &edited)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+
+    static UNEXPECTED: Language = Language {
+        id: "unexpected",
+        name: "Unexpected",
+        what: "",
+        requires: &[],
+        init: Program {
+            program: "true",
+            args: &[],
+            env: &[],
+        },
+        edits: &[Edit {
+            file: "manifest",
+            change: Change::Replace {
+                find: "version = 1",
+                with: "version = 0",
+            },
+        }],
+        finish: None,
+    };
+
+    #[test]
+    fn an_edit_that_finds_nothing_to_change_is_an_error_naming_the_file() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        fs::write(temp_dir.path().join("manifest"), "version = 2\n").unwrap();
+        let scaffold = Scaffold {
+            language: &UNEXPECTED,
+            name: "demo",
+            license: None,
+        };
+
+        let error = scaffold.write(temp_dir.path()).unwrap_err();
+
+        let said = error.to_string();
+        assert!(
+            said.contains("manifest") && said.contains("\"version = 1\""),
+            "{said}"
+        );
+    }
+}

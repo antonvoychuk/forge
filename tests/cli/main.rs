@@ -13,6 +13,7 @@ mod refusals;
 mod remote;
 mod report;
 mod requirements;
+mod rust;
 
 /// A `forge` command that runs in `dir`, never prompts (`-y`) and leaves git
 /// out. Git ignores the machine's own configuration and reports `user.name`

@@ -5,13 +5,14 @@ use std::thread;
 
 use dialoguer::console::{Term, colors_enabled_stderr};
 use dialoguer::theme::{ColorfulTheme, SimpleTheme, Theme};
-use dialoguer::{Confirm, Input, MultiSelect};
+use dialoguer::{Confirm, Input, MultiSelect, Select};
 use signal_hook::consts::SIGINT;
 use signal_hook::iterator::Signals;
 
 use crate::base::{self, Piece};
 use crate::error::plain;
 use crate::git::{self, Setup};
+use crate::language::{self, Language};
 
 /// A prompt reads raw bytes, so the terminal's own Ctrl+C handling is off; it
 /// notices Ctrl+C itself and raises SIGINT again, which would otherwise kill
@@ -206,6 +207,23 @@ pub fn remote() -> Result<Option<String>, String> {
 pub fn push(url: &str) -> Result<Option<bool>, String> {
     require_terminal("pass --push or --no-push, or -y to leave the commits unpushed")?;
     yes_or_no(&format!("Push the commits to {url}?"))
+}
+
+/// Which language to scaffold, if any. The outer `None` means the user
+/// backed out; the inner one, that they chose no language.
+pub fn language() -> Result<Option<Option<&'static Language>>, String> {
+    require_terminal("pass -y for no language, or --language or --no-language")?;
+    let label = "Language to scaffold";
+    let mut items = vec!["None"];
+    items.extend(language::all().iter().map(|language| language.name));
+    let chosen = Select::with_theme(&*theme())
+        .with_prompt(label)
+        .items(&items)
+        .default(0)
+        .report(false)
+        .interact_opt()
+        .map_err(|e| failed(label, e))?;
+    Ok(chosen.map(|index| index.checked_sub(1).map(|at| language::all()[at])))
 }
 
 /// Whether to start a repository and, if so, whether to commit.

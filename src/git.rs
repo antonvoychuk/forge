@@ -33,6 +33,7 @@ pub const FOR_REPOSITORY: Requirement = Requirement {
     min: Some((2, 28)),
     needed_for: "to start the repository",
     skip: "--no-git",
+    env: &[],
 };
 
 /// Starts a repository in `dir` with its branch named `main`.

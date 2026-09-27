@@ -82,6 +82,97 @@ fn an_old_git_does_not_matter_when_git_is_not_used() {
 }
 
 #[test]
+fn a_missing_cargo_is_refused_before_anything_is_written() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let empty_dir = tempfile::tempdir().unwrap();
+    let mut process = interactive(
+        temp_dir.path(),
+        &[
+            "demo",
+            "--no-license",
+            "--no-git",
+            "--language",
+            "rust",
+            "-y",
+        ],
+    );
+    process.env("PATH", empty_dir.path());
+
+    let out = finish(&mut process);
+
+    assert_fails(&out, "cargo not found");
+    assert!(stderr(&out).contains("pass --no-language"));
+    assert!(files_in(temp_dir.path()).is_empty());
+}
+
+#[test]
+fn a_cargo_that_does_not_run_is_refused_with_what_it_said() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let bin_dir = bin_dir_with("cargo", "echo 'no toolchain is selected' >&2; exit 1");
+    let mut process = interactive(
+        temp_dir.path(),
+        &[
+            "demo",
+            "--no-license",
+            "--no-git",
+            "--language",
+            "rust",
+            "-y",
+        ],
+    );
+    process.env("PATH", bin_dir.path());
+
+    let out = finish(&mut process);
+
+    assert_fails(&out, "cargo failed to run (no toolchain is selected)");
+    assert!(files_in(temp_dir.path()).is_empty());
+}
+
+#[test]
+fn no_language_needs_no_cargo() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let empty_dir = tempfile::tempdir().unwrap();
+    let mut process = interactive(temp_dir.path(), &["demo", "--no-license", "--no-git", "-y"]);
+    process.env("PATH", empty_dir.path());
+
+    let out = finish(&mut process);
+
+    assert_ok(&out);
+}
+
+#[test]
+fn cargo_is_run_with_the_stable_toolchain_selected() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let bin_dir = bin_dir_with(
+        "cargo",
+        &format!(
+            "[ \"$RUSTUP_TOOLCHAIN\" = stable ] || {{ echo 'no toolchain is selected' >&2; exit 1; }}\nexec {} \"$@\"",
+            env!("CARGO")
+        ),
+    );
+    let mut path = std::ffi::OsString::from(bin_dir.path());
+    path.push(":");
+    path.push(std::env::var_os("PATH").unwrap());
+    let mut process = interactive(
+        temp_dir.path(),
+        &[
+            "demo",
+            "--no-license",
+            "--no-git",
+            "--language",
+            "rust",
+            "-y",
+        ],
+    );
+    process.env("PATH", path).env_remove("RUSTUP_TOOLCHAIN");
+
+    let out = finish(&mut process);
+
+    assert_ok(&out);
+    assert!(temp_dir.path().join("demo/Cargo.lock").exists());
+}
+
+#[test]
 fn a_given_holder_needs_no_git() {
     let temp_dir = tempfile::tempdir().unwrap();
     let bin_dir = temp_dir.path().join("bin");

@@ -7,6 +7,7 @@ mod files;
 mod generate;
 mod git;
 mod interactive;
+mod language;
 mod render;
 mod requirements;
 mod system;
