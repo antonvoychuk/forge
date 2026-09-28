@@ -18,6 +18,7 @@ forge new my-project                 # prompts for the rest
 forge new my-project -y              # no prompts, every default
 forge new my-project --language rust
 forge new my-project --dir ../elsewhere --no-changelog
+forge doctor                         # which of the programs forge needs are there
 ```
 
 Without a name or a flag that settles a choice, forge prompts for it and shows a

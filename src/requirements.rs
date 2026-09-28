@@ -24,7 +24,7 @@ pub struct Requirement {
 /// program will later run.
 pub fn check(dir: &Path, requirements: &[&Requirement]) -> Result<(), Error> {
     for requirement in requirements {
-        if let Some(unmet) = requirement.unmet(dir) {
+        if let Err(unmet) = requirement.probe(dir) {
             return Err(Error::Requirement {
                 program: requirement.program,
                 needed_for: requirement.needed_for,
@@ -37,7 +37,9 @@ pub fn check(dir: &Path, requirements: &[&Requirement]) -> Result<(), Error> {
 }
 
 impl Requirement {
-    fn unmet(&self, dir: &Path) -> Option<Unmet> {
+    /// Runs the program in `dir` and returns the version it reports, as written
+    /// (empty when it reports none and none is needed), or why it can't be used.
+    pub fn probe(&self, dir: &Path) -> Result<String, Unmet> {
         let output = match Command::new(self.program)
             .arg("--version")
             .envs(self.env.iter().copied())
@@ -45,24 +47,28 @@ impl Requirement {
             .output()
         {
             Ok(output) => output,
-            Err(cause) if cause.kind() == ErrorKind::NotFound => return Some(Unmet::Missing),
-            Err(cause) => return Some(Unmet::Broken(plain(&cause))),
+            Err(cause) if cause.kind() == ErrorKind::NotFound => return Err(Unmet::Missing),
+            Err(cause) => return Err(Unmet::Broken(plain(&cause))),
         };
         if !output.status.success() {
             let said = String::from_utf8_lossy(&output.stderr);
             let said = said.trim();
-            return Some(Unmet::Broken(if said.is_empty() {
+            return Err(Unmet::Broken(if said.is_empty() {
                 output.status.to_string()
             } else {
                 said.to_string()
             }));
         }
-        let min = self.min?;
         let text = String::from_utf8_lossy(&output.stdout);
+        let Some(min) = self.min else {
+            return Ok(version_in(&text)
+                .map(|(found, _)| found)
+                .unwrap_or_default());
+        };
         match version_in(&text) {
-            Some((_, found)) if found >= min => None,
-            Some((found, _)) => Some(Unmet::TooOld { found, min }),
-            None => Some(Unmet::Broken(format!("no version in {text:?}"))),
+            Some((found, at)) if at >= min => Ok(found),
+            Some((found, _)) => Err(Unmet::TooOld { found, min }),
+            None => Err(Unmet::Broken(format!("no version in {text:?}"))),
         }
     }
 }
@@ -130,9 +136,9 @@ mod tests {
         ] {
             let (bin_dir, requirement) = requirement_for(printed, (2, 28));
 
-            let unmet = requirement.unmet(bin_dir.path());
+            let probed = requirement.probe(bin_dir.path());
 
-            assert_eq!(unmet.is_none(), accepted, "{printed}");
+            assert_eq!(probed.is_ok(), accepted, "{printed}");
         }
     }
 }

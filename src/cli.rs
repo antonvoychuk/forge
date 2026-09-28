@@ -1,5 +1,6 @@
 //! Command-line layer: reading the arguments and talking to the user.
 
+mod doctor;
 mod new;
 
 use clap::builder::styling::{AnsiColor, Styles};
@@ -31,7 +32,9 @@ struct Cli {
 #[derive(Subcommand)]
 enum Command {
     /// Create a new project.
-    New(new::NewArgs),
+    New(Box<new::NewArgs>),
+    /// Check the programs forge needs.
+    Doctor,
 }
 
 /// Why a run stopped early: the user cancelled it, or it failed.
@@ -57,6 +60,7 @@ pub fn run() -> Result<(), Stop> {
     // Best effort: forge still runs without it, just without the fix.
     let _ = interactive::restore_cursor_on_ctrl_c();
     match Cli::parse().command {
-        Command::New(args) => new::run(args),
+        Command::New(args) => new::run(*args),
+        Command::Doctor => doctor::run(),
     }
 }

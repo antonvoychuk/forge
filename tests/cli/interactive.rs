@@ -1,5 +1,6 @@
 //! Tests of the prompts, seen from the outside: what they ask, and what happens without a terminal.
 
+use super::requirements::bin_dir_with;
 use super::*;
 
 #[test]
@@ -70,13 +71,8 @@ fn an_existing_dir_is_refused_before_the_name_is_prompted_for() {
 /// prompt here, since sending it needs no terminal to reach forge.
 #[test]
 fn ctrl_c_exits_the_way_an_uncaught_signal_normally_would() {
-    use std::os::unix::fs::PermissionsExt;
-
     let temp_dir = tempfile::tempdir().unwrap();
-    let bin_dir = tempfile::tempdir().unwrap();
-    let git = bin_dir.path().join("git");
-    fs::write(&git, "#!/bin/sh\nexec /bin/sleep 5\n").unwrap();
-    fs::set_permissions(&git, fs::Permissions::from_mode(0o755)).unwrap();
+    let bin_dir = bin_dir_with("git", "exec /bin/sleep 5");
     let mut child = Command::new(env!("CARGO_BIN_EXE_forge"))
         .args(["new", "demo", "-y"])
         .current_dir(temp_dir.path())

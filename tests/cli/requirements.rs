@@ -4,7 +4,7 @@ use super::*;
 
 /// A directory holding one program, whose body is `script`, for a `PATH` that
 /// lets forge find only what a test allows.
-fn bin_dir_with(program: &str, script: &str) -> tempfile::TempDir {
+pub(super) fn bin_dir_with(program: &str, script: &str) -> tempfile::TempDir {
     use std::os::unix::fs::PermissionsExt;
 
     let bin_dir = tempfile::tempdir().unwrap_or_else(|e| panic!("temporary directory: {e}"));
