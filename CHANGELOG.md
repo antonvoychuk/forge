@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.0.3] - 2026-09-28
+
 ### Added
 
 - `--language rust` adds a Rust project as a second commit
