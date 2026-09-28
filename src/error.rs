@@ -30,6 +30,12 @@ pub enum Error {
         path: PathBuf,
         name: String,
     },
+    /// The target is inside a directory that would adopt the project.
+    Enclosed {
+        target: PathBuf,
+        container: PathBuf,
+        what: &'static str,
+    },
     Io {
         path: PathBuf,
         action: &'static str,
@@ -119,6 +125,17 @@ impl fmt::Display for Error {
                     "{problem}; {need} is needed {needed_for} (pass {skip} to skip)"
                 )
             }
+            Error::Enclosed {
+                target,
+                container,
+                what,
+            } => write!(
+                f,
+                "{}: inside {what} ({}), which the project would join \
+                 (choose another --dir, or pass --no-language)",
+                target.display(),
+                container.display()
+            ),
             Error::Command { command, failure } => write!(f, "{command}: {failure}"),
             Error::UnsetVariable { path, name } => write!(
                 f,

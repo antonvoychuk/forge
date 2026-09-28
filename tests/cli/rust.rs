@@ -177,6 +177,61 @@ fn the_generated_project_passes_its_own_checks() {
 }
 
 #[test]
+fn a_name_cargo_rejects_is_refused_before_anything_is_written() {
+    let temp_dir = tempfile::tempdir().unwrap();
+
+    let out = run(temp_dir.path(), &["1st", "--language", "rust"]);
+
+    assert_fails(&out, "cargo init: failed");
+    assert!(
+        !stderr(&out).contains("Creating binary"),
+        "{}",
+        stderr(&out)
+    );
+    assert!(files_in(temp_dir.path()).is_empty());
+}
+
+#[test]
+fn a_target_inside_a_cargo_workspace_is_refused_and_the_workspace_left_alone() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let manifest = "[workspace]\nmembers = []\n";
+    fs::write(temp_dir.path().join("Cargo.toml"), manifest).unwrap();
+
+    let out = run(temp_dir.path(), &["member", "--language", "rust"]);
+
+    assert_fails(&out, "inside a cargo workspace");
+    assert_eq!(files_in(temp_dir.path()), ["Cargo.toml"]);
+    assert_eq!(read(temp_dir.path(), "Cargo.toml"), manifest);
+}
+
+#[test]
+fn a_package_that_is_not_a_workspace_may_hold_the_project() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let manifest = "[package]\nname = \"outer\"\nversion = \"0.1.0\"\nedition = \"2024\"\n";
+    fs::write(temp_dir.path().join("Cargo.toml"), manifest).unwrap();
+    fs::create_dir(temp_dir.path().join("src")).unwrap();
+    fs::write(temp_dir.path().join("src/main.rs"), "fn main() {}\n").unwrap();
+
+    let out = run(temp_dir.path(), &["inner", "--language", "rust"]);
+
+    assert_ok(&out);
+    assert_eq!(read(temp_dir.path(), "Cargo.toml"), manifest);
+}
+
+#[test]
+fn the_scratch_directory_is_removed() {
+    let temp_dir = tempfile::tempdir().unwrap();
+    let scratch_parent = tempfile::tempdir().unwrap();
+    let mut process = command(temp_dir.path(), &["demo", "--language", "rust"]);
+    process.env("TMPDIR", scratch_parent.path());
+
+    let out = finish(&mut process);
+
+    assert_ok(&out);
+    assert!(files_in(scratch_parent.path()).is_empty());
+}
+
+#[test]
 fn without_a_license_the_building_section_goes_at_the_end_of_the_readme() {
     let temp_dir = tempfile::tempdir().unwrap();
 

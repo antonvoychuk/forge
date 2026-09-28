@@ -165,6 +165,10 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
     });
     let remote = choose_remote(&args, setup, remote_url)?;
 
+    if let Some(scaffold) = &scaffold {
+        scaffold.check(&target_dir)?;
+    }
+
     let asked = summary(
         &target_dir,
         &pieces,

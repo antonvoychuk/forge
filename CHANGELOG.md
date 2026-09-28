@@ -16,7 +16,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Actions workflow that runs the same checks. `--no-ci` skips the workflow and
   `--no-language` skips the language. It is made with `cargo init`, run with the
   `stable` toolchain selected so rustup needs no default one, and forge checks
-  before anything is written that cargo runs.
+  before anything is written that cargo runs, accepts the name and would not add
+  the project to a workspace.
 
 ## [0.0.2] - 2026-09-26
 

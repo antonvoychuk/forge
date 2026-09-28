@@ -11,6 +11,7 @@ use crate::generate::Step;
 use crate::render::{self, Vars};
 use crate::requirements::Requirement;
 use crate::system;
+use crate::target;
 
 /// A command users run in a project, and what it does.
 pub struct Task {
@@ -45,6 +46,15 @@ pub enum Change {
     },
 }
 
+/// A file that makes a directory adopt the projects created inside it.
+pub struct Enclosing {
+    pub file: &'static str,
+    /// A line that marks the file as one that adopts projects.
+    pub marker: &'static str,
+    /// What the directory is, for the message.
+    pub what: &'static str,
+}
+
 /// A language forge can scaffold, described by data.
 pub struct Language {
     /// The `--language` value; also names the scaffold's commit.
@@ -55,6 +65,8 @@ pub struct Language {
     pub what: &'static str,
     /// What the scaffold needs installed, checked before anything is written.
     pub requires: &'static [Requirement],
+    /// Where the scaffold refuses to go, since the project would be adopted.
+    pub enclosing: Option<Enclosing>,
     /// The tool that creates the project's initial files; it runs first.
     pub init: Program,
     pub edits: &'static [Edit],
@@ -136,6 +148,56 @@ impl Step for Scaffold<'_> {
 }
 
 impl Scaffold<'_> {
+    /// Refuses, before anything is written, a target the language's tool would
+    /// get wrong: inside a directory that would adopt the project, or with a
+    /// name the tool rejects.
+    pub fn check(&self, target_dir: &Path) -> Result<(), Error> {
+        self.refuse_enclosed(target_dir)?;
+        self.try_init()
+    }
+
+    fn refuse_enclosed(&self, target_dir: &Path) -> Result<(), Error> {
+        let Some(enclosing) = &self.language.enclosing else {
+            return Ok(());
+        };
+        for dir in target::existing_ancestor(target_dir)?.ancestors() {
+            let file = dir.join(enclosing.file);
+            let Some(text) = files::read_if_exists(&file)? else {
+                continue;
+            };
+            // shortcut: a line scan, not a parse, so it misses a marker
+            // written another way.
+            if text.lines().any(|line| line.trim() == enclosing.marker) {
+                return Err(Error::Enclosed {
+                    target: target_dir.to_path_buf(),
+                    container: file,
+                    what: enclosing.what,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    /// Runs the init tool in a scratch directory to see whether it accepts the
+    /// name; the tool is the one that knows its own rules.
+    fn try_init(&self) -> Result<(), Error> {
+        let scratch = system::Scratch::create()?;
+        self.run(scratch.path(), &self.language.init)
+            .map_err(|error| match error {
+                Error::Command {
+                    command,
+                    failure: Failure::Exited { status, said },
+                } => Error::Command {
+                    command,
+                    failure: Failure::Exited {
+                        status,
+                        said: errors_only(&said),
+                    },
+                },
+                other => other,
+            })
+    }
+
     /// The variables the scaffold's text can use: `{{NAME}}`, and the manifest
     /// lines `{{LICENSE}}`, `{{DESCRIPTION}}` and `{{REPOSITORY}}`, each a
     /// `key = "value"` line or nothing.
@@ -221,6 +283,19 @@ fn add_building_section(dir: &Path, language: &Language) -> Result<(), Error> {
     files::write(&path, &updated)
 }
 
+/// The lines of a tool's stderr that are errors, without its progress output.
+fn errors_only(said: &str) -> String {
+    let errors: Vec<&str> = said
+        .lines()
+        .filter(|line| line.starts_with("error"))
+        .collect();
+    if errors.is_empty() {
+        said.to_string()
+    } else {
+        errors.join("\n")
+    }
+}
+
 /// `text` as a TOML string.
 fn toml_string(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
@@ -237,6 +312,7 @@ mod tests {
         name: "Unexpected",
         what: "",
         requires: &[],
+        enclosing: None,
         init: Program {
             program: "true",
             args: &[],

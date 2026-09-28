@@ -1,6 +1,6 @@
 //! The data of the Rust scaffold.
 
-use super::{Change, Edit, Language, Program, Task};
+use super::{Change, Edit, Enclosing, Language, Program, Task};
 use crate::requirements::Requirement;
 
 /// Makes cargo use the stable toolchain, which the project's own
@@ -20,6 +20,11 @@ pub static RUST: Language = Language {
         skip: "--no-language",
         env: TOOLCHAIN,
     }],
+    enclosing: Some(Enclosing {
+        file: "Cargo.toml",
+        marker: "[workspace]",
+        what: "a cargo workspace",
+    }),
     init: Program {
         program: "cargo",
         args: &["init", "--bin", "--vcs", "none", "--name", "{{NAME}}"],
