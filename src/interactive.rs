@@ -236,6 +236,12 @@ pub fn language() -> Result<Option<Option<&'static Language>>, String> {
     Ok(chosen.map(|index| index.checked_sub(1).map(|at| language::all()[at])))
 }
 
+/// Whether to add the agent instructions.
+pub fn agents() -> Result<Option<bool>, String> {
+    require_terminal("pass -y for AGENTS.md, or --no-agents to skip it")?;
+    yes_or_no("Add AGENTS.md (instructions for coding agents)?")
+}
+
 /// Whether the language gets a CI workflow.
 pub fn ci() -> Result<Option<bool>, String> {
     require_terminal("pass -y for a CI workflow, or --no-ci to skip it")?;

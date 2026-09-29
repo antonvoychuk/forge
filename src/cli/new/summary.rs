@@ -11,6 +11,7 @@ pub(super) fn summary(
     pieces: &[Piece],
     holder: &str,
     scaffold: Option<&Scaffold>,
+    agents: bool,
     setup: Setup,
     remote: Option<&Remote>,
 ) -> String {
@@ -29,7 +30,13 @@ pub(super) fn summary(
         ),
         None => String::new(),
     };
-    let parts = usize::from(!files.is_empty()) + usize::from(scaffold.is_some());
+    let agents_text = if agents {
+        " It will add AGENTS.md."
+    } else {
+        ""
+    };
+    let parts =
+        usize::from(!files.is_empty()) + usize::from(scaffold.is_some()) + usize::from(agents);
     let git = match (setup, parts) {
         (Setup::Nothing, _) => "",
         (Setup::Commit, 1) => " It will start a git repository and commit the files.",
@@ -49,7 +56,7 @@ pub(super) fn summary(
         ),
         None => git.to_string(),
     };
-    let start = match (files.is_empty(), scaffold.is_some()) {
+    let start = match (files.is_empty(), parts > 0) {
         (false, _) => format!(
             "Will create {} with {}.",
             target_dir.display(),
@@ -58,7 +65,7 @@ pub(super) fn summary(
         (true, true) => format!("Will create {}.", target_dir.display()),
         (true, false) => format!("Will create an empty directory {}.", target_dir.display()),
     };
-    format!("{start}{language}{git}")
+    format!("{start}{language}{agents_text}{git}")
 }
 
 #[cfg(test)]
@@ -69,6 +76,7 @@ mod tests {
     fn summary_of(
         pieces: &[Piece],
         rust: Option<bool>,
+        agents: bool,
         setup: Setup,
         remote: Option<&Remote>,
     ) -> String {
@@ -86,6 +94,7 @@ mod tests {
             pieces,
             "Holder",
             scaffold.as_ref(),
+            agents,
             setup,
             remote,
         )
@@ -93,8 +102,8 @@ mod tests {
 
     #[test]
     fn the_summary_names_the_language_and_whether_it_gets_a_workflow() {
-        let with = summary_of(&Piece::ALL, Some(true), Setup::Nothing, None);
-        let without = summary_of(&Piece::ALL, Some(false), Setup::Nothing, None);
+        let with = summary_of(&Piece::ALL, Some(true), false, Setup::Nothing, None);
+        let without = summary_of(&Piece::ALL, Some(false), false, Setup::Nothing, None);
 
         assert!(
             with.contains("It will add a Rust scaffold with a CI workflow."),
@@ -108,10 +117,11 @@ mod tests {
 
     #[test]
     fn the_summary_says_how_the_commits_are_made() {
-        let base_only = summary_of(&Piece::ALL, None, Setup::Commit, None);
-        let both = summary_of(&Piece::ALL, Some(true), Setup::Commit, None);
-        let language_only = summary_of(&[], Some(true), Setup::Commit, None);
-        let nothing = summary_of(&[], None, Setup::Commit, None);
+        let base_only = summary_of(&Piece::ALL, None, false, Setup::Commit, None);
+        let both = summary_of(&Piece::ALL, Some(true), false, Setup::Commit, None);
+        let language_only = summary_of(&[], Some(true), false, Setup::Commit, None);
+        let agents_only = summary_of(&[], None, true, Setup::Commit, None);
+        let nothing = summary_of(&[], None, false, Setup::Commit, None);
 
         assert!(
             base_only.ends_with("start a git repository and commit the files."),
@@ -122,6 +132,7 @@ mod tests {
             language_only.ends_with("commit the files."),
             "{language_only}"
         );
+        assert!(agents_only.ends_with("commit the files."), "{agents_only}");
         assert!(
             nothing.ends_with("It will start a git repository."),
             "{nothing}"
@@ -137,8 +148,8 @@ mod tests {
         };
         let keep = Remote { url, push: false };
 
-        let pushed = summary_of(&Piece::ALL, None, Setup::Commit, Some(&push));
-        let kept = summary_of(&Piece::ALL, None, Setup::Commit, Some(&keep));
+        let pushed = summary_of(&Piece::ALL, None, false, Setup::Commit, Some(&push));
+        let kept = summary_of(&Piece::ALL, None, false, Setup::Commit, Some(&keep));
 
         assert!(
             pushed.ends_with("add the remote origin (https://example.com/a.git) and push to it."),
@@ -157,7 +168,7 @@ mod tests {
             push: true,
         };
 
-        let said = summary_of(&Piece::ALL, None, Setup::Commit, Some(&remote));
+        let said = summary_of(&Piece::ALL, None, false, Setup::Commit, Some(&remote));
 
         assert!(!said.contains("secret"), "{said}");
         assert!(said.contains("(https://example.com/a.git)"), "{said}");
@@ -166,12 +177,12 @@ mod tests {
     #[test]
     fn the_summary_of_nothing_is_an_empty_directory() {
         assert_eq!(
-            summary_of(&[], None, Setup::Nothing, None),
+            summary_of(&[], None, false, Setup::Nothing, None),
             "Will create an empty directory /x/demo."
         );
         assert!(
-            summary_of(&[], Some(true), Setup::Nothing, None)
-                .starts_with("Will create /x/demo. It will add")
+            summary_of(&[], None, true, Setup::Nothing, None)
+                .starts_with("Will create /x/demo. It will add AGENTS.md.")
         );
     }
 }

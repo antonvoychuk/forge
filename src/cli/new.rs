@@ -9,6 +9,7 @@ use clap::Args;
 use clap::builder::PossibleValuesParser;
 
 use super::Stop;
+use crate::agent::{Agents, Facts};
 use crate::base::{self, Base, Piece, Values};
 use crate::error::Error;
 use crate::generate::{Created, Step, Warning};
@@ -17,8 +18,8 @@ use crate::language::{self, Scaffold};
 use crate::requirements::Requirement;
 use crate::{generate, git, interactive, requirements, system, target};
 use choose::{
-    choose_ci, choose_description, choose_git, choose_holder, choose_language, choose_pieces,
-    choose_remote, choose_remote_url, choose_repository,
+    choose_agents, choose_ci, choose_description, choose_git, choose_holder, choose_language,
+    choose_pieces, choose_remote, choose_remote_url, choose_repository,
 };
 use summary::summary;
 
@@ -70,6 +71,9 @@ pub(super) struct NewArgs {
     /// Skip the language's CI workflow.
     #[arg(long)]
     no_ci: bool,
+    /// Skip the AGENTS.md.
+    #[arg(long)]
+    no_agents: bool,
     /// Skip git entirely: no repository, no commit.
     #[arg(long)]
     no_git: bool,
@@ -165,6 +169,14 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
     });
     let remote = choose_remote(&args, setup, remote_url)?;
 
+    let agents = choose_agents(&args)?.then_some(Agents {
+        facts: Facts {
+            name: &name,
+            language,
+            ci,
+        },
+    });
+
     if let Some(scaffold) = &scaffold {
         scaffold.check(&target_dir)?;
     }
@@ -174,6 +186,7 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
         &pieces,
         &holder,
         scaffold.as_ref(),
+        agents.is_some(),
         setup,
         remote.as_ref(),
     );
@@ -195,6 +208,9 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
     let mut steps: Vec<&dyn Step> = vec![&base];
     if let Some(scaffold) = &scaffold {
         steps.push(scaffold);
+    }
+    if let Some(agents) = &agents {
+        steps.push(agents);
     }
     if args.dry_run {
         return dry_run(

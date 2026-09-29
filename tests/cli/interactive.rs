@@ -106,6 +106,7 @@ fn without_a_terminal_the_git_prompt_names_the_flags_that_answer() {
             "--no-license",
             "--no-readme",
             "--no-language",
+            "--no-agents",
         ],
     ));
 

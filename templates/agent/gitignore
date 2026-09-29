@@ -1,0 +1,2 @@
+# Local agent settings (Claude Code saves approvals here)
+.claude/settings.local.json

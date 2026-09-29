@@ -5,6 +5,7 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
 
+mod agents;
 mod base_files;
 mod doctor;
 mod dry_run;
@@ -17,11 +18,11 @@ mod requirements;
 mod rust;
 
 /// A `forge` command that runs in `dir`, never prompts (`-y`) and leaves git
-/// out. Git ignores the machine's own configuration and reports `user.name`
+/// and the agent instructions out. Git ignores the machine's own configuration and reports `user.name`
 /// as "Test Holder".
 fn command(dir: &Path, args: &[&str]) -> Command {
     let mut process = interactive(dir, args);
-    process.args(["-y", "--no-git"]);
+    process.args(["-y", "--no-git", "--no-agents"]);
     process
 }
 
@@ -84,10 +85,10 @@ fn read(dir: &Path, file: impl AsRef<Path>) -> String {
     fs::read_to_string(dir.join(file)).unwrap_or_else(|e| panic!("{}: {e}", file.display()))
 }
 
-/// Runs `forge args -y` with git left on.
+/// Runs `forge args -y` with git left on and the agent instructions left out.
 fn run_with_git(dir: &Path, args: &[&str]) -> Output {
     let mut process = interactive(dir, args);
-    process.arg("-y");
+    process.args(["-y", "--no-agents"]);
     finish(&mut process)
 }
 

@@ -54,6 +54,10 @@ settings, a Building section in the README and a CI workflow. `--no-ci` skips
 the workflow. cargo runs with the `stable` toolchain selected, so rustup needs
 no default one. `--no-language` scaffolds none, without asking.
 
+The instructions for coding agents go into `AGENTS.md`, as a third commit
+(`chore: add agent instructions`), with a `CLAUDE.md` that imports it. They
+state the project's commands and checks. `--no-agents` skips both files.
+
 ## Building
 
 ```sh

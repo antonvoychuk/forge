@@ -7,7 +7,7 @@ fn a_dry_run_says_what_would_be_made_and_writes_nothing_anywhere() {
     let temp_dir = tempfile::tempdir().unwrap();
     let scratch = temp_dir.path().join("tmp");
     fs::create_dir(&scratch).unwrap();
-    let mut process = interactive(temp_dir.path(), &["demo", "-y", "--dry-run"]);
+    let mut process = interactive(temp_dir.path(), &["demo", "-y", "--no-agents", "--dry-run"]);
     process.env("TMPDIR", &scratch);
 
     let out = finish(&mut process);

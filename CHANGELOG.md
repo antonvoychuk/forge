@@ -10,6 +10,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `forge doctor` lists the programs forge needs, with the versions found, and
   fails when one is missing or too old.
+- `AGENTS.md` holds instructions for coding agents, written as a third commit
+  (`chore: add agent instructions`) with a `CLAUDE.md` that imports it: the
+  project's commands and checks, and a `.gitignore` entry for the local agent
+  settings. `--no-agents` skips both files.
 
 ## [0.0.3] - 2026-09-28
 

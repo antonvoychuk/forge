@@ -89,6 +89,17 @@ pub(super) fn choose_ci(args: &NewArgs) -> Result<bool, Stop> {
     }
 }
 
+/// A flag settles the agent instructions; `-y` alone adds them.
+pub(super) fn choose_agents(args: &NewArgs) -> Result<bool, Stop> {
+    if args.no_agents {
+        Ok(false)
+    } else if args.yes {
+        Ok(true)
+    } else {
+        interactive::agents()?.ok_or(Stop::Cancelled)
+    }
+}
+
 /// A flag settles the git setup; `-y` alone starts a repository and commits.
 pub(super) fn choose_git(args: &NewArgs) -> Result<Setup, Stop> {
     Ok(if args.no_git {

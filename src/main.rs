@@ -1,5 +1,6 @@
 //! The forge binary.
 
+mod agent;
 mod base;
 mod cli;
 mod error;

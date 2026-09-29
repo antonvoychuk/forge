@@ -87,7 +87,7 @@ fn a_git_dir_in_the_environment_does_not_send_git_to_another_repository() {
     let other = temp_dir.path().join("other");
     fs::create_dir(&other).unwrap();
     git(&other, &["init", "-q"]);
-    let mut process = interactive(temp_dir.path(), &["demo", "-y"]);
+    let mut process = interactive(temp_dir.path(), &["demo", "-y", "--no-agents"]);
     process.env("GIT_DIR", other.join(".git"));
 
     let out = finish(&mut process);
@@ -133,7 +133,7 @@ fn in_a_work_directory(args: &[&str]) -> (tempfile::TempDir, Output) {
 
 #[test]
 fn a_holder_the_commits_do_not_carry_is_warned_about() {
-    let (temp_dir, out) = in_a_work_directory(&["demo", "-y"]);
+    let (temp_dir, out) = in_a_work_directory(&["demo", "-y", "--no-agents"]);
 
     assert_ok(&out);
     assert!(
@@ -207,7 +207,7 @@ fn a_file_the_users_global_gitignore_hides_is_still_committed() {
     .unwrap_or_else(|e| panic!("{}: {e}", config.display()));
     let work = root.join("work");
     fs::create_dir(&work).unwrap_or_else(|e| panic!("{}: {e}", work.display()));
-    let mut process = interactive(&work, &["demo", "-y"]);
+    let mut process = interactive(&work, &["demo", "-y", "--no-agents"]);
     process.env("GIT_CONFIG_GLOBAL", &config);
 
     let out = finish(&mut process);
