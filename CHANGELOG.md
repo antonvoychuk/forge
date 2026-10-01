@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.0.4] - 2026-10-01
+
 ### Added
 
 - `forge doctor` lists the programs forge needs, with the versions found, and
