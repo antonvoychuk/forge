@@ -37,6 +37,19 @@ enum Command {
     Doctor,
 }
 
+/// A list of ids and what each covers, under `heading`: the end of a help text.
+fn help_list(heading: &str, rows: impl Iterator<Item = (&'static str, String)>) -> String {
+    let rows: Vec<_> = rows.collect();
+    let width = rows.iter().map(|(id, _)| id.len()).max().unwrap_or(0);
+    let (head, name) = (STYLES.get_header(), STYLES.get_literal());
+    let mut text = format!("{head}{heading}{head:#}\n");
+    for (id, about) in rows {
+        text.push_str(&format!("  {name}{id:width$}{name:#}  {about}\n"));
+    }
+    text.pop();
+    text
+}
+
 /// Why a run stopped early: the user cancelled it, or it failed.
 pub enum Stop {
     Cancelled,

@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use super::NewArgs;
+use crate::agent::{self, Choice, Facts};
 use crate::base::{self, Piece};
 use crate::cli::Stop;
 use crate::error::plain;
@@ -89,15 +90,21 @@ pub(super) fn choose_ci(args: &NewArgs) -> Result<bool, Stop> {
     }
 }
 
-/// A flag settles the agent instructions; `-y` alone adds them.
-pub(super) fn choose_agents(args: &NewArgs) -> Result<bool, Stop> {
+/// The modules of the AGENTS.md, or `None` for no AGENTS.md. A flag settles
+/// the question; `-y` alone writes every module the project can use.
+pub(super) fn choose_modules(args: &NewArgs, facts: &Facts) -> Result<Option<Choice>, Stop> {
     if args.no_agents {
-        Ok(false)
-    } else if args.yes {
-        Ok(true)
-    } else {
-        interactive::agents()?.ok_or(Stop::Cancelled)
+        return Ok(None);
     }
+    let available = agent::available(facts);
+    let modules = if args.yes || !args.without.is_empty() {
+        agent::select(&available, &args.without)
+    } else if interactive::agents()?.ok_or(Stop::Cancelled)? {
+        interactive::modules(&available)?.ok_or(Stop::Cancelled)?
+    } else {
+        return Ok(None);
+    };
+    Ok(Some(agent::choice(&available, modules)))
 }
 
 /// A flag settles the git setup; `-y` alone starts a repository and commits.

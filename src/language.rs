@@ -85,6 +85,12 @@ pub struct Language {
     /// Commands the CI workflow runs first, to set up the toolchain and the
     /// dependencies.
     pub ci_setup: &'static [&'static str],
+    /// The language's own conventions, one bullet each, for the agent
+    /// instructions.
+    pub notes: &'static [&'static str],
+    /// The step of a release that changes the version, in the agent
+    /// instructions.
+    pub release_step: &'static str,
 }
 
 static ALL: &[&Language] = &[&rust::RUST];
@@ -330,6 +336,8 @@ mod tests {
         additions: &[],
         tasks: &[],
         ci_setup: &[],
+        notes: &[],
+        release_step: "",
     };
 
     #[test]

@@ -95,4 +95,12 @@ pub static RUST: Language = Language {
         },
     ],
     ci_setup: &["rustup toolchain install", "cargo fetch --locked"],
+    notes: &[
+        "Use `PathBuf` and `&Path` for paths, never `String`.",
+        "Put a module `foo` in `foo.rs` with a `foo/` directory beside it, not in `foo/mod.rs`.",
+        "Use no `unwrap()` or `expect()` in shipped code; the `Cargo.toml` lints warn about both. Tests are exempt (`clippy.toml`).",
+        "Put unit tests in a `#[cfg(test)] mod tests` at the bottom of the file they test, and integration tests in `tests/`.",
+        "`cargo tree -d` finds duplicate versions, and `cargo audit` checks advisories.",
+    ],
+    release_step: "Bump the version in `Cargo.toml` and build once so `Cargo.lock` follows.",
 };

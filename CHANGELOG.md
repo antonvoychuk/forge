@@ -12,8 +12,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   fails when one is missing or too old.
 - `AGENTS.md` holds instructions for coding agents, written as a third commit
   (`chore: add agent instructions`) with a `CLAUDE.md` that imports it: the
-  project's commands and checks, and a `.gitignore` entry for the local agent
-  settings. `--no-agents` skips both files.
+  project's commands and checks, the language's conventions, the commit format
+  and how to release, each only when the project has what it needs, and a
+  `.gitignore` entry for the local agent settings. Interactive runs offer a
+  checklist of the modules, `--without <module>` leaves one out and
+  `--no-agents` skips both files.
 
 ## [0.0.3] - 2026-09-28
 

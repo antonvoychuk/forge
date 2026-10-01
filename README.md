@@ -56,7 +56,9 @@ no default one. `--no-language` scaffolds none, without asking.
 
 The instructions for coding agents go into `AGENTS.md`, as a third commit
 (`chore: add agent instructions`), with a `CLAUDE.md` that imports it. They
-state the project's commands and checks. `--no-agents` skips both files.
+state what is particular to the project: its commands and checks, the language's
+conventions, the commit format and how to release. `--without <module>` leaves a
+module out (`forge new --help` lists them), and `--no-agents` skips both files.
 
 ## Building
 

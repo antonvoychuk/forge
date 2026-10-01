@@ -9,6 +9,7 @@ use dialoguer::{Confirm, Input, MultiSelect, Select};
 use signal_hook::consts::SIGINT;
 use signal_hook::iterator::Signals;
 
+use crate::agent::Module;
 use crate::base::{self, Piece};
 use crate::error::plain;
 use crate::git::{self, Setup};
@@ -240,6 +241,19 @@ pub fn language() -> Result<Option<Option<&'static Language>>, String> {
 pub fn agents() -> Result<Option<bool>, String> {
     require_terminal("pass -y for AGENTS.md, or --no-agents to skip it")?;
     yes_or_no("Add AGENTS.md (instructions for coding agents)?")
+}
+
+/// Which of the `available` modules of the agent instructions to write; all
+/// start checked.
+pub fn modules(available: &[&'static Module]) -> Result<Option<Vec<&'static Module>>, String> {
+    require_terminal("pass -y for every module, or --without to leave one out")?;
+    let label = "Modules of AGENTS.md (space to toggle, enter to confirm)";
+    let items: Vec<String> = available
+        .iter()
+        .map(|module| format!("{}: {}", module.title, module.about))
+        .collect();
+    let chosen = checklist(label, &items, &vec![true; available.len()])?;
+    Ok(chosen.map(|chosen| chosen.into_iter().map(|index| available[index]).collect()))
 }
 
 /// Whether the language gets a CI workflow.

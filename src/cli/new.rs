@@ -4,12 +4,13 @@ mod choose;
 mod summary;
 
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use clap::Args;
 use clap::builder::PossibleValuesParser;
 
-use super::Stop;
-use crate::agent::{Agents, Facts};
+use super::{Stop, help_list};
+use crate::agent::{self, Agents, Facts};
 use crate::base::{self, Base, Piece, Values};
 use crate::error::Error;
 use crate::generate::{Created, Step, Warning};
@@ -18,12 +19,13 @@ use crate::language::{self, Scaffold};
 use crate::requirements::Requirement;
 use crate::{generate, git, interactive, requirements, system, target};
 use choose::{
-    choose_agents, choose_ci, choose_description, choose_git, choose_holder, choose_language,
+    choose_ci, choose_description, choose_git, choose_holder, choose_language, choose_modules,
     choose_pieces, choose_remote, choose_remote_url, choose_repository,
 };
 use summary::summary;
 
 #[derive(Args)]
+#[command(after_help = modules_footer())]
 pub(super) struct NewArgs {
     /// Project name: the README title and, unless --dir is given, the
     /// directory to create.
@@ -74,6 +76,15 @@ pub(super) struct NewArgs {
     /// Skip the AGENTS.md.
     #[arg(long)]
     no_agents: bool,
+    /// Leave a module out of the AGENTS.md; repeat for several.
+    #[arg(
+        long,
+        value_name = "MODULE",
+        value_parser = PossibleValuesParser::new(agent::ALL.iter().map(|module| module.id)),
+        hide_possible_values = true,
+        conflicts_with = "no_agents"
+    )]
+    without: Vec<String>,
     /// Skip git entirely: no repository, no commit.
     #[arg(long)]
     no_git: bool,
@@ -109,6 +120,19 @@ pub(super) struct NewArgs {
     /// Print errors only.
     #[arg(long, short)]
     quiet: bool,
+}
+
+/// The modules of the AGENTS.md with what each covers: the end of `forge new --help`.
+fn modules_footer() -> &'static str {
+    static TEXT: OnceLock<String> = OnceLock::new();
+    TEXT.get_or_init(|| {
+        help_list(
+            "Modules of the AGENTS.md, for --without:",
+            agent::ALL
+                .iter()
+                .map(|module| (module.id, module.about.to_string())),
+        )
+    })
 }
 
 /// Creates a project from the arguments of `forge new`.
@@ -169,12 +193,17 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
     });
     let remote = choose_remote(&args, setup, remote_url)?;
 
-    let agents = choose_agents(&args)?.then_some(Agents {
-        facts: Facts {
-            name: &name,
-            language,
-            ci,
-        },
+    let facts = Facts {
+        name: &name,
+        language,
+        ci,
+        git: setup != Setup::Nothing,
+        changelog: pieces.contains(&Piece::Changelog),
+    };
+    let choice = choose_modules(&args, &facts)?;
+    let agents = choice.as_ref().map(|choice| Agents {
+        facts,
+        modules: &choice.modules,
     });
 
     if let Some(scaffold) = &scaffold {
@@ -186,7 +215,7 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
         &pieces,
         &holder,
         scaffold.as_ref(),
-        agents.is_some(),
+        choice.as_ref(),
         setup,
         remote.as_ref(),
     );
