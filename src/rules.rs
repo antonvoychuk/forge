@@ -1,7 +1,9 @@
 //! The user's own instructions for coding agents: general rules that hold in
 //! every project, kept in the agent tools' user-level files.
 
+mod code;
 mod communication;
+mod failures;
 mod git;
 mod working;
 
@@ -19,25 +21,67 @@ const INTRO: &str = "These instructions apply in every project. A project's own 
 
 /// A general rule: one topic that holds in every project.
 pub struct Rule {
-    /// What `--without` takes.
+    /// What `--with` and `--without` take.
     pub id: &'static str,
     /// The heading.
     pub title: &'static str,
     /// What the rule covers, in a few words.
     pub about: &'static str,
+    /// Whether it is written unless left out.
+    pub default: bool,
     pub blocks: fn() -> Vec<Block>,
 }
 
-/// Every rule, in the order they are written.
-pub static ALL: [&Rule; 3] = [&communication::ASK, &working::SCOPE, &git::GIT];
+/// What the user reads next to a rule that is written unless left out.
+const DEFAULT: &str = "default";
+/// What the user reads next to a rule that is written only when added.
+const OPT_IN: &str = "opt-in";
 
-/// The `base` rules except those named in `without`.
-pub fn select(base: &[&'static Rule], without: &[String]) -> Vec<&'static Rule> {
+impl Rule {
+    /// Whether the rule is a default one or an opt-in one, as the user reads it
+    /// in the checklist.
+    pub fn kind(&self) -> &'static str {
+        if self.default { DEFAULT } else { OPT_IN }
+    }
+}
+
+/// Every rule, in the order they are written.
+pub static ALL: [&Rule; 20] = [
+    &communication::ASK,
+    &communication::COMMUNICATION,
+    &communication::WRITING,
+    &communication::HONESTY,
+    &working::BEFORE_YOU_START,
+    &working::SCOPE,
+    &working::ROOT_CAUSE,
+    &working::NO_GUESSING,
+    &working::CAREFUL_ACTIONS,
+    &working::WHEN_STUCK,
+    &working::DEFINITION_OF_DONE,
+    &code::CODE,
+    &code::TESTING,
+    &code::SECURITY,
+    &code::DEPENDENCIES,
+    &failures::ERRORS,
+    &failures::VISIBLE_FAILURES,
+    &git::GIT,
+    &failures::RESILIENCE,
+    &code::INTERFACES_AND_DATA,
+];
+
+/// The rules that are written unless left out.
+pub fn defaults() -> Vec<&'static Rule> {
+    ALL.iter().copied().filter(|rule| rule.default).collect()
+}
+
+/// The `base` rules plus those named in `with`, minus those named in `without`.
+pub fn select(base: &[&'static Rule], with: &[String], without: &[String]) -> Vec<&'static Rule> {
+    let named = |names: &[String], rule: &Rule| names.iter().any(|name| name == rule.id);
     ALL.iter()
         .copied()
         .filter(|rule| {
-            base.iter().any(|kept| kept.id == rule.id)
-                && !without.iter().any(|name| name == rule.id)
+            !named(without, rule)
+                && (named(with, rule) || base.iter().any(|kept| kept.id == rule.id))
         })
         .collect()
 }
@@ -214,13 +258,23 @@ mod tests {
     }
 
     #[test]
-    fn without_leaves_out_the_rules_named_and_nothing_else() {
-        let all = select(&ALL, &[]);
-        let without = select(&ALL, &["scope".to_string()]);
+    fn the_defaults_are_written_and_the_opt_in_rules_only_when_asked() {
+        let none = select(&defaults(), &[], &[]);
+        let with = select(&defaults(), &["resilience".to_string()], &[]);
+        let without = select(&defaults(), &[], &["testing".to_string()]);
 
-        assert_eq!(all.len(), ALL.len());
-        assert!(!without.iter().any(|rule| rule.id == "scope"));
-        assert_eq!(without.len(), all.len() - 1);
+        assert!(!none.iter().any(|rule| rule.id == "resilience"));
+        assert!(with.iter().any(|rule| rule.id == "resilience"));
+        assert!(!without.iter().any(|rule| rule.id == "testing"));
+        assert_eq!(without.len(), none.len() - 1);
+    }
+
+    #[test]
+    fn a_rule_is_a_default_one_or_an_opt_in_one() {
+        let kinds: Vec<_> = ALL.iter().map(|rule| (rule.id, rule.kind())).collect();
+
+        assert!(kinds.contains(&("scope", "default")), "{kinds:?}");
+        assert!(kinds.contains(&("resilience", "opt-in")), "{kinds:?}");
     }
 
     #[test]
@@ -228,7 +282,11 @@ mod tests {
         let dir = temp();
         let none = dir.path().join("none.md");
         let mine = dir.path().join("mine.md");
-        let kept = select(&ALL, &["scope".to_string()]);
+        let kept = select(
+            &defaults(),
+            &["resilience".to_string()],
+            &["scope".to_string()],
+        );
         install(&mine, &block(&kept)).unwrap();
         let paths = [none, mine];
 
@@ -241,7 +299,7 @@ mod tests {
 
     #[test]
     fn a_block_is_tidy_and_stays_inside_its_markers() {
-        let text = block(&select(&ALL, &[]));
+        let text = block(&select(&defaults(), &["resilience".to_string()], &[]));
 
         assert!(text.starts_with(&format!("{BEGIN}\n")), "{text}");
         assert!(text.ends_with(&format!("\n{END}\n")), "{text}");

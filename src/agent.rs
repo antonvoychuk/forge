@@ -142,7 +142,13 @@ pub fn render_blocks(blocks: &[Block]) -> String {
 
 fn render(block: &Block) -> String {
     match block {
+        Block::Text(text) => wrap(text, "", ""),
         Block::Bullets(items) => items.iter().map(bullet).collect(),
+        Block::Steps(steps) => steps
+            .iter()
+            .enumerate()
+            .map(|(number, step)| wrap(step, &format!("{}. ", number + 1), "   "))
+            .collect(),
     }
 }
 

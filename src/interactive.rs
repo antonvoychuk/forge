@@ -262,11 +262,11 @@ pub fn rules(
     available: &[&'static Rule],
     current: &[&'static Rule],
 ) -> Result<Option<Vec<&'static Rule>>, String> {
-    require_terminal("pass -y for the installed rules, or --without to leave one out")?;
+    require_terminal("pass -y for the installed rules, or --with or --without to choose")?;
     let label = "Rules (space to toggle, enter to confirm)";
     let items: Vec<String> = available
         .iter()
-        .map(|rule| format!("{}: {}", rule.title, rule.about))
+        .map(|rule| format!("{}: {} ({})", rule.title, rule.about, rule.kind()))
         .collect();
     let defaults: Vec<bool> = available
         .iter()

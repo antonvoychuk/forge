@@ -52,13 +52,17 @@ impl From<&str> for Bullet {
 
 /// A part of a module. Blocks are separated by a blank line.
 pub enum Block {
+    Text(String),
     Bullets(Vec<Bullet>),
+    Steps(Vec<String>),
 }
 
 impl Block {
     pub fn is_empty(&self) -> bool {
         match self {
+            Block::Text(text) => text.is_empty(),
             Block::Bullets(items) => items.is_empty(),
+            Block::Steps(steps) => steps.is_empty(),
         }
     }
 }

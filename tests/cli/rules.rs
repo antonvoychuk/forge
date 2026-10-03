@@ -59,13 +59,17 @@ fn both_tools_get_the_same_instructions_between_forge_markers() {
     assert!(text.starts_with("<!-- forge:begin -->\n"), "{text}");
     assert!(text.ends_with("\n<!-- forge:end -->\n"), "{text}");
     for expected in [
-        "\n## Ask, don't assume\n",
         "\n## Scope\n",
         "\n## Git\n",
+        "\n## Honesty\n",
         "IMPORTANT: Run `git commit`",
     ] {
         assert!(text.contains(expected), "{expected:?} missing");
     }
+    assert!(
+        !text.contains("## Resilience"),
+        "an opt-in rule is on by default"
+    );
 }
 
 #[test]
@@ -124,15 +128,39 @@ fn remove_takes_out_the_block_and_keeps_the_rest() {
 }
 
 #[test]
-fn without_leaves_out_the_rules_named() {
+fn with_and_without_choose_the_rules() {
     let home = tempfile::tempdir().unwrap();
 
-    let out = rules(home.path(), &["--without", "scope"]);
+    let out = rules(
+        home.path(),
+        &[
+            "--with",
+            "resilience",
+            "--without",
+            "testing",
+            "--without",
+            "writing",
+        ],
+    );
 
     assert_ok(&out);
     let text = fs::read_to_string(claude(home.path())).unwrap();
-    assert!(!text.contains("\n## Scope\n"));
-    assert!(text.contains("\n## Git\n"));
+    assert!(text.contains("\n## Resilience\n"));
+    assert!(!text.contains("\n## Testing\n") && !text.contains("\n## Writing\n"));
+    assert!(text.contains("\n## Scope\n"));
+}
+
+#[test]
+fn a_rule_named_by_both_with_and_without_is_refused_and_nothing_is_written() {
+    let home = tempfile::tempdir().unwrap();
+
+    let out = rules(
+        home.path(),
+        &["--with", "resilience", "--without", "resilience"],
+    );
+
+    assert_fails(&out, "resilience is named by both --with and --without");
+    assert!(files_in(home.path()).is_empty());
 }
 
 #[test]
@@ -206,10 +234,25 @@ fn help_lists_the_rules_with_what_each_covers() {
             line.contains("the smallest change that does what was asked"),
             "{line}"
         );
+        let opt_in = text
+            .lines()
+            .skip_while(|line| !line.starts_with("Opt-in rules"))
+            .find(|line| line.starts_with("  resilience "))
+            .unwrap_or_else(|| panic!("resilience is not listed as opt-in in {text}"));
+        assert!(
+            opt_in.contains("timeouts, bounded retries and queues, fail fast"),
+            "{opt_in}"
+        );
+        assert!(
+            text.lines()
+                .take_while(|line| !line.starts_with("Opt-in rules"))
+                .any(|line| line.starts_with("  scope ")),
+            "scope is not listed as a default in {text}"
+        );
         assert!(text.contains("already installed"), "{text}");
         let list = text
             .lines()
-            .skip_while(|line| !line.starts_with("Rules, for"));
+            .skip_while(|line| !line.starts_with("Default rules"));
         assert!(list.clone().count() > 3, "{text}");
         assert!(
             list.into_iter().all(|line| line.chars().count() <= 80),
@@ -231,4 +274,18 @@ fn a_later_run_starts_from_the_rules_already_installed() {
     let text = stdout(&printed);
     assert!(!text.contains("\n## Scope\n") && !text.contains("\n## Git\n"));
     assert!(text.contains("\n## Ask, don't assume\n"));
+}
+
+#[test]
+fn an_opt_in_rule_stays_until_it_is_left_out() {
+    let home = tempfile::tempdir().unwrap();
+    assert_ok(&rules(home.path(), &["--with", "resilience"]));
+
+    assert_ok(&rules(home.path(), &["-y"]));
+    let kept = fs::read_to_string(claude(home.path())).unwrap();
+    assert_ok(&rules(home.path(), &["-y", "--without", "resilience"]));
+    let dropped = fs::read_to_string(claude(home.path())).unwrap();
+
+    assert!(kept.contains("\n## Resilience\n"));
+    assert!(!dropped.contains("\n## Resilience\n"));
 }

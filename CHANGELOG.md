@@ -12,9 +12,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `~/.claude/CLAUDE.md` and `~/.config/opencode/AGENTS.md` (or the directories
   `CLAUDE_CONFIG_DIR` and `XDG_CONFIG_HOME` name) as a block between forge
   markers, and keeps the rest of each file. Interactive runs offer a checklist
-  of the rules, starting from the ones already installed, `-y` writes those
-  again, `--print` shows the instructions, `--remove` takes them out, and
-  `--without` leaves rules out.
+  of the rules, starting from the ones already installed (the default ones at
+  first), `-y` writes those again, `--print` shows the instructions, `--remove`
+  takes them out, and `--with` and `--without` choose the rules. The checklist
+  and `--help` mark which rules are default and which are opt-in.
 
 ## [0.0.4] - 2026-10-01
 

@@ -13,7 +13,16 @@ use crate::rules::{self, Installed, Removed, Rule};
 #[derive(Args)]
 #[command(after_help = rules_footer())]
 pub(super) struct RulesArgs {
-    /// Leave a rule out; repeat for several.
+    /// Add a rule to those written, such as an opt-in one; repeat for several.
+    #[arg(
+        long,
+        value_name = "RULE",
+        value_parser = rule_ids(),
+        hide_possible_values = true,
+        conflicts_with = "remove"
+    )]
+    with: Vec<String>,
+    /// Leave a rule out, such as a default one; repeat for several.
     #[arg(
         long,
         value_name = "RULE",
@@ -28,7 +37,7 @@ pub(super) struct RulesArgs {
     /// Take the instructions out of the files, keeping the rest of them.
     #[arg(long)]
     remove: bool,
-    /// Write the installed rules, or all of them, without prompting.
+    /// Write the installed rules, or the default ones, without prompting.
     #[arg(long, short, conflicts_with = "remove")]
     yes: bool,
 }
@@ -41,21 +50,29 @@ fn rule_ids() -> PossibleValuesParser {
 fn rules_footer() -> &'static str {
     static TEXT: OnceLock<String> = OnceLock::new();
     TEXT.get_or_init(|| {
-        let list = help_list(
-            "Rules, for --without:",
-            rules::ALL
+        let group = |default: bool, heading: &str| {
+            let rows = rules::ALL
                 .iter()
-                .map(|rule| (rule.id, rule.about.to_string())),
-        );
+                .filter(|rule| rule.default == default)
+                .map(|rule| (rule.id, rule.about.to_string()));
+            help_list(heading, rows)
+        };
         format!(
-            "{list}\n\nA run starts from the rules already installed, or from all of them\n\
-             when there are none."
+            "{}\n\n{}\n\nA run starts from the rules already installed, or from the default ones when\n\
+             there are none. --with adds a rule to that set, --without takes one out.",
+            group(true, "Default rules, written unless left out with --without:"),
+            group(false, "Opt-in rules, written only when added with --with:"),
         )
     })
 }
 
 /// Writes, shows or removes the user-level instructions for coding agents.
 pub(super) fn run(args: RulesArgs) -> Result<(), Stop> {
+    if let Some(id) = args.with.iter().find(|id| args.without.contains(id)) {
+        return Err(Stop::Failed(format!(
+            "{id} is named by both --with and --without"
+        )));
+    }
     if args.remove {
         for path in rule_files()? {
             let said = match rules::remove(&path)? {
@@ -87,11 +104,11 @@ pub(super) fn run(args: RulesArgs) -> Result<(), Stop> {
 }
 
 /// A flag settles which rules are written; without one the user chooses. Either
-/// way it starts from the rules already installed, or from all of them.
+/// way it starts from the rules already installed, or from the default ones.
 fn choose_rules(args: &RulesArgs, paths: &[PathBuf]) -> Result<Vec<&'static Rule>, Stop> {
-    let current = rules::installed(paths)?.unwrap_or_else(|| rules::ALL.to_vec());
-    if args.yes || args.print || !args.without.is_empty() {
-        return Ok(rules::select(&current, &args.without));
+    let current = rules::installed(paths)?.unwrap_or_else(rules::defaults);
+    if args.yes || args.print || !args.with.is_empty() || !args.without.is_empty() {
+        return Ok(rules::select(&current, &args.with, &args.without));
     }
     interactive::rules(&rules::ALL, &current)?.ok_or(Stop::Cancelled)
 }

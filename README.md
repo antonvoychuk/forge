@@ -68,9 +68,11 @@ with `forge rules`: `~/.claude/CLAUDE.md`, which Claude Code reads in every
 project (and opencode when it has none of its own), and
 `~/.config/opencode/AGENTS.md`. forge manages one marked block in each and keeps
 the rest of the file. `forge rules` offers a checklist of the rules, starting
-from the ones already installed, `-y` writes those again, `--print` shows the
-instructions, `--remove` takes them out and `--without <rule>` leaves a rule
-out; `forge rules --help` lists the rules.
+from the ones already installed (the default ones at first), `-y` writes those
+again, `--print` shows the instructions, `--remove` takes them out, `--without
+<rule>` leaves a rule out and `--with <rule>` adds one. Each rule is a default
+one, written unless left out, or an opt-in one, written only when added; the
+checklist marks which, and `forge rules --help` lists them in two groups.
 
 ## Building
 

@@ -6,6 +6,7 @@ pub static GIT: Rule = Rule {
     id: "git",
     title: "Git",
     about: "approval for commits; no attribution; clean history",
+    default: true,
     blocks: || {
         vec![bullets(&[
             "IMPORTANT: Run `git commit` or `git push` only after the user approves that exact command. Approval covers one command, not the next.",
