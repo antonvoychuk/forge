@@ -11,6 +11,7 @@ mod interactive;
 mod language;
 mod render;
 mod requirements;
+mod rules;
 mod system;
 mod target;
 mod text;

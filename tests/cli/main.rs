@@ -15,6 +15,7 @@ mod refusals;
 mod remote;
 mod report;
 mod requirements;
+mod rules;
 mod rust;
 
 /// A `forge` command that runs in `dir`, never prompts (`-y`) and leaves git

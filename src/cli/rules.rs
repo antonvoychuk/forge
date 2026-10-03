@@ -1,0 +1,96 @@
+//! `forge rules`: the user's own instructions for coding agents.
+
+use std::path::PathBuf;
+use std::sync::OnceLock;
+
+use clap::Args;
+use clap::builder::PossibleValuesParser;
+
+use super::{Stop, help_list};
+use crate::rules::{self, Installed, Removed};
+
+#[derive(Args)]
+#[command(after_help = rules_footer())]
+pub(super) struct RulesArgs {
+    /// Leave a rule out; repeat for several.
+    #[arg(
+        long,
+        value_name = "RULE",
+        value_parser = rule_ids(),
+        hide_possible_values = true,
+        conflicts_with = "remove"
+    )]
+    without: Vec<String>,
+    /// Show the instructions without writing them.
+    #[arg(long, conflicts_with = "remove")]
+    print: bool,
+    /// Take the instructions out of the files, keeping the rest of them.
+    #[arg(long)]
+    remove: bool,
+}
+
+fn rule_ids() -> PossibleValuesParser {
+    PossibleValuesParser::new(rules::ALL.iter().map(|rule| rule.id))
+}
+
+/// The rules with what each covers: the end of `forge rules --help`.
+fn rules_footer() -> &'static str {
+    static TEXT: OnceLock<String> = OnceLock::new();
+    TEXT.get_or_init(|| {
+        help_list(
+            "Rules, for --without:",
+            rules::ALL
+                .iter()
+                .map(|rule| (rule.id, rule.about.to_string())),
+        )
+    })
+}
+
+/// Writes, shows or removes the user-level instructions for coding agents.
+pub(super) fn run(args: RulesArgs) -> Result<(), Stop> {
+    if args.remove {
+        for path in rule_files()? {
+            let said = match rules::remove(&path)? {
+                Removed::Block => "removed the instructions from",
+                Removed::File => "removed",
+                Removed::Nothing => "nothing to remove in",
+            };
+            println!("{said} {}", path.display());
+        }
+        return Ok(());
+    }
+    let block = rules::block(&rules::select(&args.without));
+    if args.print {
+        println!("{}", block.trim_end());
+        return Ok(());
+    }
+    for path in rule_files()? {
+        let said = match rules::install(&path, &block)? {
+            Installed::Created => "created",
+            Installed::Updated => "updated",
+            Installed::Unchanged => "unchanged",
+        };
+        println!("{said} {}", path.display());
+    }
+    Ok(())
+}
+
+/// The files that hold the user's instructions: Claude Code's, which opencode
+/// also reads when it has none of its own, and opencode's own.
+fn rule_files() -> Result<Vec<PathBuf>, Stop> {
+    let set = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
+    let home = || {
+        set("HOME").map(PathBuf::from).ok_or_else(|| {
+            Stop::Failed("HOME is not set, so forge can't find your user-level files".to_string())
+        })
+    };
+    let claude = match set("CLAUDE_CONFIG_DIR") {
+        Some(dir) => PathBuf::from(dir),
+        None => home()?.join(".claude"),
+    };
+    let opencode = match set("XDG_CONFIG_HOME") {
+        Some(dir) => PathBuf::from(dir).join("opencode"),
+        None => home()?.join(".config/opencode"),
+    };
+    Ok(vec![claude.join("CLAUDE.md"), opencode.join("AGENTS.md")])
+}

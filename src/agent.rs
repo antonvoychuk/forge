@@ -10,9 +10,9 @@ use crate::error::Error;
 use crate::generate::Step;
 use crate::render;
 use crate::text;
-use module::{Block, Bullet};
+use module::Bullet;
 
-pub use module::{Facts, Module};
+pub use module::{Block, Facts, Module, bullets};
 
 const AGENTS: &str = "AGENTS.md";
 const CLAUDE: &str = "CLAUDE.md";
@@ -100,8 +100,7 @@ impl Agents<'_> {
                 continue;
             }
             text.push_str(&format!("\n## {}\n\n", module.title));
-            let rendered: Vec<String> = blocks.iter().map(render).collect();
-            text.push_str(&rendered.join("\n"));
+            text.push_str(&render_blocks(&blocks));
         }
         text
     }
@@ -134,7 +133,13 @@ impl Agents<'_> {
     }
 }
 
-/// A block as text, wrapped, ending in a newline.
+/// The blocks as text, wrapped, each ending in a newline and separated by a
+/// blank line.
+pub fn render_blocks(blocks: &[Block]) -> String {
+    let rendered: Vec<String> = blocks.iter().map(render).collect();
+    rendered.join("\n")
+}
+
 fn render(block: &Block) -> String {
     match block {
         Block::Bullets(items) => items.iter().map(bullet).collect(),
@@ -151,7 +156,7 @@ fn bullet(item: &Bullet) -> String {
 
 /// `text` wrapped at 80 columns, its first line starting with `first` and the
 /// others with `rest`, ending in a newline.
-fn wrap(text: &str, first: &str, rest: &str) -> String {
+pub fn wrap(text: &str, first: &str, rest: &str) -> String {
     text::wrap(text, first, rest, WIDTH)
 }
 

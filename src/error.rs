@@ -36,6 +36,8 @@ pub enum Error {
         container: PathBuf,
         what: &'static str,
     },
+    /// A file has one of forge's markers without the other.
+    Unbalanced(PathBuf),
     Io {
         path: PathBuf,
         action: &'static str,
@@ -140,6 +142,11 @@ impl fmt::Display for Error {
             Error::UnsetVariable { path, name } => write!(
                 f,
                 "{}: the template uses {{{{{name}}}}}, which nothing sets",
+                path.display()
+            ),
+            Error::Unbalanced(path) => write!(
+                f,
+                "{}: has a forge marker without its pair; fix or remove the marker, then run again",
                 path.display()
             ),
             Error::Io {

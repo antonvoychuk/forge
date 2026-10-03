@@ -19,6 +19,7 @@ forge new my-project -y              # no prompts, every default
 forge new my-project --language rust
 forge new my-project --dir ../elsewhere --no-changelog
 forge doctor                         # which of the programs forge needs are there
+forge rules                          # your instructions for coding agents
 ```
 
 Without a name or a flag that settles a choice, forge prompts for it and shows a
@@ -58,7 +59,16 @@ The instructions for coding agents go into `AGENTS.md`, as a third commit
 (`chore: add agent instructions`), with a `CLAUDE.md` that imports it. They
 state what is particular to the project: its commands and checks, the language's
 conventions, the commit format and how to release. `--without <module>` leaves a
-module out (`forge new --help` lists them), and `--no-agents` skips both files.
+module out (`language`, `git` or `versioning`), and `--no-agents` skips both
+files.
+
+Your own general instructions for coding agents go into the user-level files
+with `forge rules`: `~/.claude/CLAUDE.md`, which Claude Code reads in every
+project (and opencode when it has none of its own), and
+`~/.config/opencode/AGENTS.md`. forge manages one marked block in each and keeps
+the rest of the file. `--print` shows the instructions, `--remove` takes them
+out and `--without <rule>` leaves a rule out; `forge rules --help` lists the
+rules.
 
 ## Building
 

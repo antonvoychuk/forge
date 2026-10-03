@@ -63,6 +63,11 @@ impl Block {
     }
 }
 
+/// A bulleted list from plain items.
+pub fn bullets(items: &[&str]) -> Block {
+    Block::Bullets(items.iter().copied().map(Bullet::from).collect())
+}
+
 /// A module of the agent instructions: one topic under its own heading.
 pub struct Module {
     /// What `--without` takes.

@@ -2,6 +2,7 @@
 
 mod doctor;
 mod new;
+mod rules;
 
 use clap::builder::styling::{AnsiColor, Styles};
 use clap::{Parser, Subcommand};
@@ -35,6 +36,8 @@ enum Command {
     New(Box<new::NewArgs>),
     /// Check the programs forge needs.
     Doctor,
+    /// Write your own instructions for coding agents into their user-level files.
+    Rules(rules::RulesArgs),
 }
 
 /// A list of ids and what each covers, under `heading`: the end of a help text.
@@ -75,5 +78,6 @@ pub fn run() -> Result<(), Stop> {
     match Cli::parse().command {
         Command::New(args) => new::run(*args),
         Command::Doctor => doctor::run(),
+        Command::Rules(args) => rules::run(args),
     }
 }
