@@ -7,7 +7,8 @@ use clap::Args;
 use clap::builder::PossibleValuesParser;
 
 use super::{Stop, help_list};
-use crate::rules::{self, Installed, Removed};
+use crate::interactive;
+use crate::rules::{self, Installed, Removed, Rule};
 
 #[derive(Args)]
 #[command(after_help = rules_footer())]
@@ -27,6 +28,9 @@ pub(super) struct RulesArgs {
     /// Take the instructions out of the files, keeping the rest of them.
     #[arg(long)]
     remove: bool,
+    /// Write the installed rules, or all of them, without prompting.
+    #[arg(long, short, conflicts_with = "remove")]
+    yes: bool,
 }
 
 fn rule_ids() -> PossibleValuesParser {
@@ -37,11 +41,15 @@ fn rule_ids() -> PossibleValuesParser {
 fn rules_footer() -> &'static str {
     static TEXT: OnceLock<String> = OnceLock::new();
     TEXT.get_or_init(|| {
-        help_list(
+        let list = help_list(
             "Rules, for --without:",
             rules::ALL
                 .iter()
                 .map(|rule| (rule.id, rule.about.to_string())),
+        );
+        format!(
+            "{list}\n\nA run starts from the rules already installed, or from all of them\n\
+             when there are none."
         )
     })
 }
@@ -59,12 +67,15 @@ pub(super) fn run(args: RulesArgs) -> Result<(), Stop> {
         }
         return Ok(());
     }
-    let block = rules::block(&rules::select(&args.without));
+    // The files are known before the checklist, so a missing HOME is reported
+    // before the user answers it.
+    let paths = rule_files()?;
+    let block = rules::block(&choose_rules(&args, &paths)?);
     if args.print {
         println!("{}", block.trim_end());
         return Ok(());
     }
-    for path in rule_files()? {
+    for path in paths {
         let said = match rules::install(&path, &block)? {
             Installed::Created => "created",
             Installed::Updated => "updated",
@@ -73,6 +84,16 @@ pub(super) fn run(args: RulesArgs) -> Result<(), Stop> {
         println!("{said} {}", path.display());
     }
     Ok(())
+}
+
+/// A flag settles which rules are written; without one the user chooses. Either
+/// way it starts from the rules already installed, or from all of them.
+fn choose_rules(args: &RulesArgs, paths: &[PathBuf]) -> Result<Vec<&'static Rule>, Stop> {
+    let current = rules::installed(paths)?.unwrap_or_else(|| rules::ALL.to_vec());
+    if args.yes || args.print || !args.without.is_empty() {
+        return Ok(rules::select(&current, &args.without));
+    }
+    interactive::rules(&rules::ALL, &current)?.ok_or(Stop::Cancelled)
 }
 
 /// The files that hold the user's instructions: Claude Code's, which opencode

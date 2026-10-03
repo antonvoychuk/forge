@@ -14,6 +14,7 @@ use crate::base::{self, Piece};
 use crate::error::plain;
 use crate::git::{self, Setup};
 use crate::language::{self, Language};
+use crate::rules::Rule;
 
 /// A prompt reads raw bytes, so the terminal's own Ctrl+C handling is off; it
 /// notices Ctrl+C itself and raises SIGINT again, which would otherwise kill
@@ -253,6 +254,25 @@ pub fn modules(available: &[&'static Module]) -> Result<Option<Vec<&'static Modu
         .map(|module| format!("{}: {}", module.title, module.about))
         .collect();
     let chosen = checklist(label, &items, &vec![true; available.len()])?;
+    Ok(chosen.map(|chosen| chosen.into_iter().map(|index| available[index]).collect()))
+}
+
+/// Which of the `available` rules to write; those in `current` start checked.
+pub fn rules(
+    available: &[&'static Rule],
+    current: &[&'static Rule],
+) -> Result<Option<Vec<&'static Rule>>, String> {
+    require_terminal("pass -y for the installed rules, or --without to leave one out")?;
+    let label = "Rules (space to toggle, enter to confirm)";
+    let items: Vec<String> = available
+        .iter()
+        .map(|rule| format!("{}: {}", rule.title, rule.about))
+        .collect();
+    let defaults: Vec<bool> = available
+        .iter()
+        .map(|rule| current.iter().any(|other| other.id == rule.id))
+        .collect();
+    let chosen = checklist(label, &items, &defaults)?;
     Ok(chosen.map(|chosen| chosen.into_iter().map(|index| available[index]).collect()))
 }
 

@@ -11,8 +11,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `forge rules` writes your general instructions for coding agents into
   `~/.claude/CLAUDE.md` and `~/.config/opencode/AGENTS.md` (or the directories
   `CLAUDE_CONFIG_DIR` and `XDG_CONFIG_HOME` name) as a block between forge
-  markers, and keeps the rest of each file. `--print` shows the instructions,
-  `--remove` takes them out, and `--without` leaves rules out.
+  markers, and keeps the rest of each file. Interactive runs offer a checklist
+  of the rules, starting from the ones already installed, `-y` writes those
+  again, `--print` shows the instructions, `--remove` takes them out, and
+  `--without` leaves rules out.
 
 ## [0.0.4] - 2026-10-01
 

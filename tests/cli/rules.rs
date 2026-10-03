@@ -29,10 +29,20 @@ fn stdout(out: &Output) -> String {
 }
 
 #[test]
-fn both_tools_get_the_same_instructions_between_forge_markers() {
+fn without_a_terminal_the_error_names_the_flags_that_answer() {
     let home = tempfile::tempdir().unwrap();
 
     let out = rules(home.path(), &[]);
+
+    assert_fails(&out, "-y");
+    assert!(files_in(home.path()).is_empty());
+}
+
+#[test]
+fn both_tools_get_the_same_instructions_between_forge_markers() {
+    let home = tempfile::tempdir().unwrap();
+
+    let out = rules(home.path(), &["-y"]);
 
     assert_ok(&out);
     let said = stdout(&out);
@@ -61,10 +71,10 @@ fn both_tools_get_the_same_instructions_between_forge_markers() {
 #[test]
 fn running_again_changes_nothing() {
     let home = tempfile::tempdir().unwrap();
-    assert_ok(&rules(home.path(), &[]));
+    assert_ok(&rules(home.path(), &["-y"]));
     let before = fs::read_to_string(claude(home.path())).unwrap();
 
-    let out = rules(home.path(), &[]);
+    let out = rules(home.path(), &["-y"]);
 
     assert_ok(&out);
     assert!(stdout(&out).contains("unchanged"), "{}", stdout(&out));
@@ -87,7 +97,7 @@ fn print_shows_the_instructions_and_writes_nothing() {
 #[test]
 fn remove_takes_out_the_block_and_keeps_the_rest() {
     let home = tempfile::tempdir().unwrap();
-    assert_ok(&rules(home.path(), &[]));
+    assert_ok(&rules(home.path(), &["-y"]));
     let with_notes = format!(
         "my notes\n\n{}",
         fs::read_to_string(claude(home.path())).unwrap()
@@ -131,7 +141,7 @@ fn a_marker_without_its_pair_is_refused_and_the_file_is_untouched() {
     fs::create_dir_all(home.path().join(".claude")).unwrap();
     fs::write(claude(home.path()), "mine\n<!-- forge:begin -->\nhalf\n").unwrap();
 
-    let out = rules(home.path(), &[]);
+    let out = rules(home.path(), &["-y"]);
 
     assert_fails(&out, "has a forge marker without its pair");
     assert_eq!(
@@ -148,7 +158,7 @@ fn the_configuration_directories_the_tools_use_are_honored() {
 
     let out = finish(
         Command::new(env!("CARGO_BIN_EXE_forge"))
-            .arg("rules")
+            .args(["rules", "-y"])
             .current_dir(home.path())
             .env_remove("HOME")
             .env("CLAUDE_CONFIG_DIR", &claude_dir)
@@ -166,7 +176,7 @@ fn without_a_home_the_error_says_so() {
 
     let out = finish(
         Command::new(env!("CARGO_BIN_EXE_forge"))
-            .arg("rules")
+            .args(["rules", "-y"])
             .current_dir(dir.path())
             .env_remove("HOME")
             .env_remove("CLAUDE_CONFIG_DIR")
@@ -196,6 +206,7 @@ fn help_lists_the_rules_with_what_each_covers() {
             line.contains("the smallest change that does what was asked"),
             "{line}"
         );
+        assert!(text.contains("already installed"), "{text}");
         let list = text
             .lines()
             .skip_while(|line| !line.starts_with("Rules, for"));
@@ -205,4 +216,19 @@ fn help_lists_the_rules_with_what_each_covers() {
             "{text}"
         );
     }
+}
+
+#[test]
+fn a_later_run_starts_from_the_rules_already_installed() {
+    let home = tempfile::tempdir().unwrap();
+    assert_ok(&rules(home.path(), &["--without", "scope"]));
+
+    let again = rules(home.path(), &["-y"]);
+    let printed = rules(home.path(), &["--print", "--without", "git"]);
+
+    assert_ok(&again);
+    assert!(stdout(&again).contains("unchanged"), "{}", stdout(&again));
+    let text = stdout(&printed);
+    assert!(!text.contains("\n## Scope\n") && !text.contains("\n## Git\n"));
+    assert!(text.contains("\n## Ask, don't assume\n"));
 }

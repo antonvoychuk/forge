@@ -6,7 +6,7 @@ mod git;
 mod working;
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::agent::{self, Block, bullets};
 use crate::error::Error;
@@ -31,12 +31,35 @@ pub struct Rule {
 /// Every rule, in the order they are written.
 pub static ALL: [&Rule; 3] = [&communication::ASK, &working::SCOPE, &git::GIT];
 
-/// The rules except those named in `without`.
-pub fn select(without: &[String]) -> Vec<&'static Rule> {
+/// The `base` rules except those named in `without`.
+pub fn select(base: &[&'static Rule], without: &[String]) -> Vec<&'static Rule> {
     ALL.iter()
         .copied()
-        .filter(|rule| !without.iter().any(|name| name == rule.id))
+        .filter(|rule| {
+            base.iter().any(|kept| kept.id == rule.id)
+                && !without.iter().any(|name| name == rule.id)
+        })
         .collect()
+}
+
+/// The rules whose sections are in the block already written to the first of
+/// `paths` that has one, or `None` when none has.
+pub fn installed(paths: &[PathBuf]) -> Result<Option<Vec<&'static Rule>>, Error> {
+    for path in paths {
+        let Some(text) = files::read_if_exists(path)? else {
+            continue;
+        };
+        if let Some((start, end)) = span(path, &text)? {
+            let written = &text[start..end];
+            let rules = ALL
+                .iter()
+                .copied()
+                .filter(|rule| written.contains(&format!("\n## {}\n", rule.title)))
+                .collect();
+            return Ok(Some(rules));
+        }
+    }
+    Ok(None)
 }
 
 /// The block of instructions for `rules`, between forge's markers.
@@ -192,8 +215,8 @@ mod tests {
 
     #[test]
     fn without_leaves_out_the_rules_named_and_nothing_else() {
-        let all = select(&[]);
-        let without = select(&["scope".to_string()]);
+        let all = select(&ALL, &[]);
+        let without = select(&ALL, &["scope".to_string()]);
 
         assert_eq!(all.len(), ALL.len());
         assert!(!without.iter().any(|rule| rule.id == "scope"));
@@ -201,8 +224,24 @@ mod tests {
     }
 
     #[test]
+    fn the_installed_rules_are_read_back_from_the_first_file_with_a_block() {
+        let dir = temp();
+        let none = dir.path().join("none.md");
+        let mine = dir.path().join("mine.md");
+        let kept = select(&ALL, &["scope".to_string()]);
+        install(&mine, &block(&kept)).unwrap();
+        let paths = [none, mine];
+
+        let read = installed(&paths).unwrap().unwrap();
+
+        let ids = |rules: &[&Rule]| rules.iter().map(|rule| rule.id).collect::<Vec<_>>();
+        assert_eq!(ids(&read), ids(&kept));
+        assert!(installed(&paths[..1]).unwrap().is_none());
+    }
+
+    #[test]
     fn a_block_is_tidy_and_stays_inside_its_markers() {
-        let text = block(&select(&[]));
+        let text = block(&select(&ALL, &[]));
 
         assert!(text.starts_with(&format!("{BEGIN}\n")), "{text}");
         assert!(text.ends_with(&format!("\n{END}\n")), "{text}");
