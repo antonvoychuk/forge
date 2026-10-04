@@ -46,6 +46,7 @@ pub(super) fn summary(
         (Setup::Nothing, _) => "",
         (Setup::Commit, 1) => " It will start a git repository and commit the files.",
         (Setup::Commit, 2..) => " It will start a git repository and commit each part on its own.",
+        (Setup::Single, _) => " It will start a git repository and make a single commit.",
         _ => " It will start a git repository.",
     };
     let git = match remote {
@@ -140,6 +141,8 @@ mod tests {
             "{base_only}"
         );
         assert!(both.ends_with("commit each part on its own."), "{both}");
+        let single = summary_of(&Piece::ALL, Some(true), None, Setup::Single, None);
+        assert!(single.ends_with("make a single commit."), "{single}");
         assert!(
             language_only.ends_with("commit the files."),
             "{language_only}"

@@ -304,6 +304,31 @@ pub fn git() -> Result<Option<Setup>, String> {
     }))
 }
 
+/// Whether to commit each part on its own or everything at once. `each` lists
+/// the parts and `single` is the subject of the one commit.
+pub fn commit_style(each: &str, single: &str) -> Result<Option<Setup>, String> {
+    require_terminal("pass -y for a commit per part, or --split or --single-commit")?;
+    let label = "How to commit";
+    let items = [
+        format!("One commit per part: {each}"),
+        format!("A single commit: {single}"),
+    ];
+    let chosen = Select::with_theme(&*theme())
+        .with_prompt(label)
+        .items(&items)
+        .default(0)
+        .report(false)
+        .interact_opt()
+        .map_err(|e| failed(label, e))?;
+    Ok(chosen.map(|index| {
+        if index == 0 {
+            Setup::Commit
+        } else {
+            Setup::Single
+        }
+    }))
+}
+
 /// Shows the summary and prompts to confirm; `false` if declined or backed out.
 pub fn confirm(summary: &str) -> Result<bool, String> {
     require_terminal("pass -y to skip the confirmation")?;

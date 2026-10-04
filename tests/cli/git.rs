@@ -150,6 +150,25 @@ fn a_holder_the_commits_do_not_carry_is_warned_about() {
 }
 
 #[test]
+fn a_single_commit_is_warned_about_too() {
+    let (_temp_dir, out) = in_a_work_directory(&[
+        "demo",
+        "-y",
+        "--no-agents",
+        "--language",
+        "rust",
+        "--single-commit",
+    ]);
+
+    assert_ok(&out);
+    assert!(
+        stderr(&out).contains("forge: warning: the LICENSE holder is"),
+        "{}",
+        stderr(&out)
+    );
+}
+
+#[test]
 fn no_warning_without_commits_or_a_license() {
     for args in [
         &["demo", "-y", "--no-commit"][..],

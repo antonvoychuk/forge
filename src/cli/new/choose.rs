@@ -7,6 +7,7 @@ use crate::agent::{self, Choice, Facts};
 use crate::base::{self, Piece};
 use crate::cli::Stop;
 use crate::error::plain;
+use crate::generate::{self, Step};
 use crate::git::{Remote, Setup};
 use crate::language::{self, Language};
 use crate::{git, interactive, system};
@@ -113,7 +114,7 @@ pub(super) fn choose_git(args: &NewArgs) -> Result<Setup, Stop> {
         Setup::Nothing
     } else if args.no_commit {
         Setup::Repository
-    } else if args.yes {
+    } else if args.yes || args.split || args.single_commit {
         Setup::Commit
     } else {
         interactive::git()?.ok_or(Stop::Cancelled)?
@@ -203,7 +204,7 @@ enum Push {
 /// Whether to push: never without a commit or with `--no-push`, always with
 /// `--push`, and otherwise not with `-y` and up to the user.
 fn push_from_flags(setup: Setup, push: bool, no_push: bool, yes: bool) -> Push {
-    if setup != Setup::Commit || no_push {
+    if !setup.commits() || no_push {
         Push::No
     } else if push {
         Push::Yes
@@ -212,6 +213,28 @@ fn push_from_flags(setup: Setup, push: bool, no_push: bool, yes: bool) -> Push {
     } else {
         Push::Ask
     }
+}
+
+/// How the commits are made, once there is more than one part to commit: a
+/// flag settles it, and `-y` alone commits each part.
+pub(super) fn choose_commits(
+    args: &NewArgs,
+    setup: Setup,
+    steps: &[&dyn Step],
+) -> Result<Setup, Stop> {
+    if setup != Setup::Commit || steps.len() < 2 {
+        return Ok(setup);
+    }
+    if args.single_commit {
+        return Ok(Setup::Single);
+    }
+    if args.yes || args.split {
+        return Ok(Setup::Commit);
+    }
+    let names: Vec<String> = steps.iter().map(|step| step.name()).collect();
+    let subject = generate::message(steps);
+    let subject = subject.lines().next().unwrap_or_default();
+    interactive::commit_style(&names.join(", "), subject)?.ok_or(Stop::Cancelled)
 }
 
 #[cfg(test)]
@@ -232,6 +255,7 @@ mod tests {
             (commit, false, true, true, No),
             (Setup::Repository, true, false, false, No),
             (Setup::Repository, false, false, false, No),
+            (Setup::Single, true, false, false, Yes),
             (Setup::Nothing, true, false, false, No),
         ] {
             assert_eq!(

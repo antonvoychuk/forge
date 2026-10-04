@@ -34,7 +34,10 @@ commits the files as `chore: add base files`. `--no-commit` skips the commit and
 interactive run asks for one when it is not given) and asks whether to push the
 commits; `--push` and `--no-push` answer, and `-y` leaves them unpushed. git may
 not ask for a password during the push, so an HTTPS remote needs a credential
-helper. A push with no commit to send is skipped with a warning.
+helper. A push with no commit to send is skipped with a warning. When there is
+more than one part to commit, forge asks whether to commit each part on its own
+or everything at once; `--split` and `--single-commit` answer, and `-y` commits
+each part.
 
 `--dir` chooses the directory to create instead of `./NAME`, `--description`
 adds a line about the project to the README, `--license` names the license,

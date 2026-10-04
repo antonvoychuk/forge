@@ -8,6 +8,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Interactive runs ask whether to commit each part on its own or everything at
+  once, `--split` and `--single-commit` answer that, and the message of a commit
+  names the parts it holds.
 - `forge rules` writes your general instructions for coding agents into
   `~/.claude/CLAUDE.md` and `~/.config/opencode/AGENTS.md` (or the directories
   `CLAUDE_CONFIG_DIR` and `XDG_CONFIG_HOME` name) as a block between forge

@@ -21,7 +21,17 @@ pub struct Remote {
 pub enum Setup {
     Nothing,
     Repository,
+    /// A commit for each part of the project.
     Commit,
+    /// One commit for everything.
+    Single,
+}
+
+impl Setup {
+    /// Whether the project's files are committed.
+    pub fn commits(self) -> bool {
+        matches!(self, Setup::Commit | Setup::Single)
+    }
 }
 
 /// The name git gives the repository the commits are pushed to.

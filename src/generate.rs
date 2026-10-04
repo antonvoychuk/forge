@@ -10,8 +10,8 @@ use crate::git::{self, Remote, Setup};
 use crate::target::create_target;
 use crate::text;
 
-/// One part of a new project. Its files are committed together, under a
-/// message made from its name and summary.
+/// One part of a new project. Its files are committed together, alone or with
+/// the other parts.
 pub trait Step {
     /// What the part is called in a commit subject: "base files".
     fn name(&self) -> String;
@@ -28,6 +28,9 @@ pub struct Created {
     pub warnings: Vec<Warning>,
     /// What each part wrote, in order.
     pub steps: Vec<Done>,
+    /// The subject of the one commit that holds every part, when they are
+    /// committed together.
+    pub together: Option<String>,
     /// Whether the commits were pushed.
     pub pushed: bool,
 }
@@ -63,11 +66,11 @@ impl fmt::Display for Warning {
 }
 
 /// Creates `target_dir`, which must not exist, and runs `steps` in it. `setup`
-/// says how much git to use: none, a repository, or a commit per step. `remote`
-/// is where the repository sends its commits; pushing them is `push`'s job.
-/// `holder` is the LICENSE holder when it is git's configured name, which the
-/// new repository's own configuration can override. A failure after the
-/// directory exists says where it was left.
+/// says how much git to use: none, a repository, a commit per part or one
+/// commit. `remote` is where the repository sends its commits; pushing them is
+/// `push`'s job. `holder` is the LICENSE holder when it is git's configured
+/// name, which the new repository's own configuration can override. A failure
+/// after the directory exists says where it was left.
 pub fn new_project(
     target_dir: &Path,
     steps: &[&dyn Step],
@@ -110,6 +113,7 @@ fn populate(
     let mut created = Created {
         warnings: Vec::new(),
         steps: Vec::new(),
+        together: None,
         pushed: false,
     };
     if setup != Setup::Nothing {
@@ -118,7 +122,8 @@ fn populate(
             git::add_remote(target_dir, &remote.url)?;
         }
     }
-    if let (Setup::Commit, Some(holder)) = (setup, holder)
+    if setup.commits()
+        && let Some(holder) = holder
         && let Some(committer) = git::user_name(target_dir)?.filter(|name| name != holder)
     {
         created.warnings.push(Warning::Committer {
@@ -141,6 +146,12 @@ fn populate(
             }
         }
         created.steps.push(done);
+    }
+    if setup == Setup::Single {
+        let message = message(steps);
+        if commit(target_dir, &message)? {
+            created.together = message.lines().next().map(str::to_string);
+        }
     }
     Ok(created)
 }
@@ -169,7 +180,7 @@ fn commit(dir: &Path, message: &str) -> Result<bool, Error> {
 }
 
 /// The commit message for the `steps` committed together: a subject naming
-/// them, then what each is for.
+/// them, then a line for what each is for.
 pub fn message(steps: &[&dyn Step]) -> String {
     let names: Vec<String> = steps.iter().map(|step| step.name()).collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
@@ -177,11 +188,7 @@ pub fn message(steps: &[&dyn Step]) -> String {
         .iter()
         .map(|step| text::wrap(&step.summary(), "", "", 72))
         .collect();
-    format!(
-        "chore: add {}\n\n{}",
-        text::join_and(&names),
-        body.join("\n")
-    )
+    format!("chore: add {}\n\n{}", text::join_and(&names), body.concat())
 }
 
 #[cfg(test)]
@@ -226,7 +233,7 @@ mod tests {
     }
 
     #[test]
-    fn a_message_names_the_parts_and_gives_each_its_own_paragraph() {
+    fn a_message_names_the_parts_and_starts_a_line_for_each() {
         let a = part("base files", "README.md and LICENSE.");
         let b = part("second part", "Its summary.");
         let c = part("third part", "Another summary.");
@@ -238,7 +245,7 @@ mod tests {
         assert_eq!(
             message(&[&a, &b, &c]),
             "chore: add base files, second part and third part\n\n\
-             README.md and LICENSE.\n\nIts summary.\n\nAnother summary.\n"
+             README.md and LICENSE.\nIts summary.\nAnother summary.\n"
         );
     }
 

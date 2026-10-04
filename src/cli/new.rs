@@ -19,8 +19,8 @@ use crate::language::{self, Scaffold};
 use crate::requirements::Requirement;
 use crate::{generate, git, interactive, requirements, system, target};
 use choose::{
-    choose_ci, choose_description, choose_git, choose_holder, choose_language, choose_modules,
-    choose_pieces, choose_remote, choose_remote_url, choose_repository,
+    choose_ci, choose_commits, choose_description, choose_git, choose_holder, choose_language,
+    choose_modules, choose_pieces, choose_remote, choose_remote_url, choose_repository,
 };
 use summary::summary;
 
@@ -91,6 +91,12 @@ pub(super) struct NewArgs {
     /// Start the repository but don't commit.
     #[arg(long)]
     no_commit: bool,
+    /// Commit everything at once instead of each part on its own.
+    #[arg(long, conflicts_with_all = ["split", "no_commit", "no_git"])]
+    single_commit: bool,
+    /// Commit each part on its own; what -y does.
+    #[arg(long, conflicts_with_all = ["no_commit", "no_git"])]
+    split: bool,
     /// The project's repository, for the manifest.
     #[arg(long, value_name = "URL")]
     repository: Option<String>,
@@ -210,22 +216,10 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
         scaffold.check(&target_dir)?;
     }
 
-    let asked = summary(
-        &target_dir,
-        &pieces,
-        &holder,
-        scaffold.as_ref(),
-        choice.as_ref(),
-        setup,
-        remote.as_ref(),
-    );
-    if !args.yes && !args.dry_run && !interactive::confirm(&asked)? {
-        return Err(Stop::Cancelled);
-    }
     let git_holder = from_git.then(|| holder.clone());
     let values = Values {
         name: name.clone(),
-        holder,
+        holder: holder.clone(),
         year,
         license,
         description: description.clone(),
@@ -240,6 +234,20 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
     }
     if let Some(agents) = &agents {
         steps.push(agents);
+    }
+    let setup = choose_commits(&args, setup, &steps)?;
+
+    let asked = summary(
+        &target_dir,
+        &pieces,
+        &holder,
+        scaffold.as_ref(),
+        choice.as_ref(),
+        setup,
+        remote.as_ref(),
+    );
+    if !args.yes && !args.dry_run && !interactive::confirm(&asked)? {
+        return Err(Stop::Cancelled);
     }
     if args.dry_run {
         return dry_run(
@@ -294,6 +302,9 @@ fn said(created: &Created, verbose: bool, closing: &str) -> String {
             if let Some(commit) = &done.commit {
                 said.push_str(&format!("  committed \"{commit}\"\n"));
             }
+        }
+        if let Some(subject) = &created.together {
+            said.push_str(&format!("committed all of it as \"{subject}\"\n"));
         }
         if created.pushed {
             said.push_str("pushed to origin\n");

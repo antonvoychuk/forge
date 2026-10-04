@@ -7,6 +7,7 @@ use std::process::{Command, Output};
 
 mod agents;
 mod base_files;
+mod commits;
 mod doctor;
 mod dry_run;
 mod git;
