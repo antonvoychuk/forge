@@ -19,6 +19,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   first), `-y` writes those again, `--print` shows the instructions, `--remove`
   takes them out, and `--with` and `--without` choose the rules. The checklist
   and `--help` mark which rules are default and which are opt-in.
+- `--no-commit-body` leaves a commit's message to just its subject, without
+  naming what it adds.
 
 ## [0.0.4] - 2026-10-01
 

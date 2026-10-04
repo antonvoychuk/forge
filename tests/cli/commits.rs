@@ -72,6 +72,44 @@ fn the_message_only_names_the_parts_that_were_written() {
 }
 
 #[test]
+fn no_commit_body_leaves_only_the_subject() {
+    let temp_dir = tempfile::tempdir().unwrap();
+
+    let out = run_full(
+        temp_dir.path(),
+        &["demo", "--no-agents", "--no-commit-body"],
+    );
+
+    assert_ok(&out);
+    assert_eq!(
+        git(&temp_dir.path().join("demo"), &["log", "--format=%B"]),
+        "chore: add base files\n\n"
+    );
+}
+
+#[test]
+fn no_commit_body_applies_to_a_combined_commit_too() {
+    let temp_dir = tempfile::tempdir().unwrap();
+
+    let out = run_full(
+        temp_dir.path(),
+        &[
+            "demo",
+            "--language",
+            "rust",
+            "--single-commit",
+            "--no-commit-body",
+        ],
+    );
+
+    assert_ok(&out);
+    assert_eq!(
+        git(&temp_dir.path().join("demo"), &["log", "--format=%B"]),
+        "chore: add base files, rust scaffold and agent instructions\n\n"
+    );
+}
+
+#[test]
 fn verbose_names_the_one_commit_that_holds_every_part() {
     let temp_dir = tempfile::tempdir().unwrap();
 

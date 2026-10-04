@@ -329,6 +329,12 @@ pub fn commit_style(each: &str, single: &str) -> Result<Option<Setup>, String> {
     }))
 }
 
+/// Whether a commit's message gets a body naming what it adds.
+pub fn commit_body() -> Result<Option<bool>, String> {
+    require_terminal("pass -y to keep it, or --no-commit-body to leave it out")?;
+    yes_or_no("Add a body to each commit message?")
+}
+
 /// Shows the summary and prompts to confirm; `false` if declined or backed out.
 pub fn confirm(summary: &str) -> Result<bool, String> {
     require_terminal("pass -y to skip the confirmation")?;

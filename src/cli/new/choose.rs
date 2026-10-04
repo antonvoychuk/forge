@@ -232,9 +232,24 @@ pub(super) fn choose_commits(
         return Ok(Setup::Commit);
     }
     let names: Vec<String> = steps.iter().map(|step| step.name()).collect();
-    let subject = generate::message(steps);
+    let subject = generate::message(steps, true);
     let subject = subject.lines().next().unwrap_or_default();
     interactive::commit_style(&names.join(", "), subject)?.ok_or(Stop::Cancelled)
+}
+
+/// Whether a commit's message gets a body; a flag settles it, and `-y` alone
+/// keeps it. Asked only once there is a commit to word.
+pub(super) fn choose_commit_body(args: &NewArgs, setup: Setup) -> Result<bool, Stop> {
+    if !setup.commits() {
+        return Ok(true);
+    }
+    if args.no_commit_body {
+        Ok(false)
+    } else if args.yes {
+        Ok(true)
+    } else {
+        interactive::commit_body()?.ok_or(Stop::Cancelled)
+    }
 }
 
 #[cfg(test)]

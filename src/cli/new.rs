@@ -19,8 +19,9 @@ use crate::language::{self, Scaffold};
 use crate::requirements::Requirement;
 use crate::{generate, git, interactive, requirements, system, target};
 use choose::{
-    choose_ci, choose_commits, choose_description, choose_git, choose_holder, choose_language,
-    choose_modules, choose_pieces, choose_remote, choose_remote_url, choose_repository,
+    choose_ci, choose_commit_body, choose_commits, choose_description, choose_git, choose_holder,
+    choose_language, choose_modules, choose_pieces, choose_remote, choose_remote_url,
+    choose_repository,
 };
 use summary::summary;
 
@@ -97,6 +98,10 @@ pub(super) struct NewArgs {
     /// Commit each part on its own; what -y does.
     #[arg(long, conflicts_with_all = ["no_commit", "no_git"])]
     split: bool,
+    /// Leave the reasoning out of a commit's message; only the subject names
+    /// what it holds.
+    #[arg(long, conflicts_with_all = ["no_commit", "no_git"])]
+    no_commit_body: bool,
     /// The project's repository, for the manifest.
     #[arg(long, value_name = "URL")]
     repository: Option<String>,
@@ -236,6 +241,7 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
         steps.push(agents);
     }
     let setup = choose_commits(&args, setup, &steps)?;
+    let with_body = choose_commit_body(&args, setup)?;
 
     let asked = summary(
         &target_dir,
@@ -257,6 +263,7 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
             setup,
             git_holder.as_deref(),
             remote.as_ref(),
+            with_body,
         );
     }
     let mut created = generate::new_project(
@@ -265,6 +272,7 @@ pub(super) fn run(args: NewArgs) -> Result<(), Stop> {
         setup,
         git_holder.as_deref(),
         remote.as_ref(),
+        with_body,
     )?;
     let to_push = remote.as_ref().is_some_and(|remote| remote.push);
     created.pushed = to_push
@@ -323,14 +331,22 @@ fn dry_run(
     setup: Setup,
     holder: Option<&str>,
     remote: Option<&Remote>,
+    with_body: bool,
 ) -> Result<(), Stop> {
     let scratch = system::Scratch::create()?;
-    let created = generate::new_project(&scratch.path().join(name), steps, setup, holder, remote)
-        // The scratch directory is gone by the time anyone reads where it was left.
-        .map_err(|error| match error {
-            Error::Incomplete { cause, .. } => *cause,
-            other => other,
-        })?;
+    let created = generate::new_project(
+        &scratch.path().join(name),
+        steps,
+        setup,
+        holder,
+        remote,
+        with_body,
+    )
+    // The scratch directory is gone by the time anyone reads where it was left.
+    .map_err(|error| match error {
+        Error::Incomplete { cause, .. } => *cause,
+        other => other,
+    })?;
     for warning in &created.warnings {
         eprintln!("forge: warning: {warning}");
     }

@@ -69,19 +69,24 @@ impl fmt::Display for Warning {
 /// says how much git to use: none, a repository, a commit per part or one
 /// commit. `remote` is where the repository sends its commits; pushing them is
 /// `push`'s job. `holder` is the LICENSE holder when it is git's configured
-/// name, which the new repository's own configuration can override. A failure
-/// after the directory exists says where it was left.
+/// name, which the new repository's own configuration can override.
+/// `with_body` says whether a commit's message gets a body naming what it
+/// adds, on top of the subject that always names the parts. A failure after
+/// the directory exists says where it was left.
 pub fn new_project(
     target_dir: &Path,
     steps: &[&dyn Step],
     setup: Setup,
     holder: Option<&str>,
     remote: Option<&Remote>,
+    with_body: bool,
 ) -> Result<Created, Error> {
     create_target(target_dir)?;
-    populate(target_dir, steps, setup, holder, remote).map_err(|cause| Error::Incomplete {
-        path: target_dir.to_path_buf(),
-        cause: Box::new(cause),
+    populate(target_dir, steps, setup, holder, remote, with_body).map_err(|cause| {
+        Error::Incomplete {
+            path: target_dir.to_path_buf(),
+            cause: Box::new(cause),
+        }
     })
 }
 
@@ -109,6 +114,7 @@ fn populate(
     setup: Setup,
     holder: Option<&str>,
     remote: Option<&Remote>,
+    with_body: bool,
 ) -> Result<Created, Error> {
     let mut created = Created {
         warnings: Vec::new(),
@@ -140,7 +146,7 @@ fn populate(
             commit: None,
         };
         if setup == Setup::Commit {
-            let message = message(&[*step]);
+            let message = message(&[*step], with_body);
             if commit(target_dir, &message)? {
                 done.commit = message.lines().next().map(str::to_string);
             }
@@ -148,7 +154,7 @@ fn populate(
         created.steps.push(done);
     }
     if setup == Setup::Single {
-        let message = message(steps);
+        let message = message(steps, with_body);
         if commit(target_dir, &message)? {
             created.together = message.lines().next().map(str::to_string);
         }
@@ -180,15 +186,19 @@ fn commit(dir: &Path, message: &str) -> Result<bool, Error> {
 }
 
 /// The commit message for the `steps` committed together: a subject naming
-/// them, then a line for what each is for.
-pub fn message(steps: &[&dyn Step]) -> String {
+/// them and, when `with_body` asks for it, a line for what each is for.
+pub fn message(steps: &[&dyn Step], with_body: bool) -> String {
     let names: Vec<String> = steps.iter().map(|step| step.name()).collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let subject = format!("chore: add {}", text::join_and(&names));
+    if !with_body {
+        return format!("{subject}\n");
+    }
     let body: Vec<String> = steps
         .iter()
         .map(|step| text::wrap(&step.summary(), "", "", 72))
         .collect();
-    format!("chore: add {}\n\n{}", text::join_and(&names), body.concat())
+    format!("{subject}\n\n{}", body.concat())
 }
 
 #[cfg(test)]
@@ -239,13 +249,25 @@ mod tests {
         let c = part("third part", "Another summary.");
 
         assert_eq!(
-            message(&[&a]),
+            message(&[&a], true),
             "chore: add base files\n\nREADME.md and LICENSE.\n"
         );
         assert_eq!(
-            message(&[&a, &b, &c]),
+            message(&[&a, &b, &c], true),
             "chore: add base files, second part and third part\n\n\
              README.md and LICENSE.\nIts summary.\nAnother summary.\n"
+        );
+    }
+
+    #[test]
+    fn without_a_body_the_message_is_only_the_subject() {
+        let a = part("base files", "README.md and LICENSE.");
+        let b = part("second part", "Its summary.");
+
+        assert_eq!(message(&[&a], false), "chore: add base files\n");
+        assert_eq!(
+            message(&[&a, &b], false),
+            "chore: add base files and second part\n"
         );
     }
 
@@ -253,7 +275,7 @@ mod tests {
     fn a_long_summary_is_wrapped_for_a_commit_body() {
         let long = part("x", &"word ".repeat(40));
 
-        let text = message(&[&long]);
+        let text = message(&[&long], true);
 
         assert!(
             text.lines().all(|line| line.chars().count() <= 72),
